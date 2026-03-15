@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OAuth 2.0 Security Deep Dive — Page 5: Advanced / Edge Cases</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Outfit',sans-serif;background:#06080d;color:#c4cdd8;line-height:1.7;overflow-x:hidden;}
+  ::selection{background:#238636;color:#fff;}
+  code,pre,.mono{font-family:'JetBrains Mono',monospace;}
+  a{color:#58a6ff;text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  .nav{position:fixed;top:0;left:0;right:0;background:rgba(6,8,13,.92);backdrop-filter:blur(12px);border-bottom:1px solid #151b27;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;z-index:100;font-size:.88rem;}
+  .nav a{color:#8b949e;padding:4px 12px;border-radius:6px;transition:all .2s;}
+  .nav a:hover{color:#c9d1d9;background:#151b27;text-decoration:none;}
+  .progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,#238636,#2ea043,#56d364);width:62.5%;z-index:200;box-shadow:0 0 12px #23863688;}
+
+  .container{max-width:880px;margin:0 auto;padding:80px 24px 80px;}
+  h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;color:#e6edf3;margin-bottom:8px;letter-spacing:-.02em;}
+  .page-sub{color:#8b949e;font-size:1rem;margin-bottom:40px;font-weight:300;}
+  h2{font-size:1.5rem;font-weight:700;color:#e6edf3;margin:52px 0 16px;padding-top:16px;border-top:1px solid #1a2233;}
+  h2:first-of-type{border-top:none;margin-top:0;}
+  h3{font-size:1.1rem;font-weight:600;color:#c9d1d9;margin:24px 0 10px;}
+  p{margin-bottom:14px;}
+  pre{background:#0d1117;border:1px solid #1a2233;padding:14px;border-radius:8px;overflow-x:auto;font-size:.76rem;line-height:1.65;margin:14px 0;}
+  code{background:#161b22;padding:2px 6px;border-radius:4px;font-size:.85em;}
+  .callout{background:#0d1a2e;border-left:3px solid #58a6ff;padding:14px 18px;border-radius:0 8px 8px 0;margin:18px 0;font-size:.9rem;}
+  .callout.warn{background:#1a1200;border-left-color:#d29922;}
+  .callout.danger{background:#2a0a0a;border-left-color:#f85149;}
+  .callout strong{color:#e6edf3;}
+
+  /* EDGE CASE CARDS */
+  .edge-grid{display:flex;flex-direction:column;gap:2px;background:#1a2233;border-radius:12px;overflow:hidden;margin:20px 0;}
+  .edge-card{background:#0a0e16;padding:22px;cursor:pointer;transition:all .25s;position:relative;}
+  .edge-card:hover{background:#0d111a;}
+  .edge-card.expanded{background:#0d1a2e;}
+  .edge-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;}
+  .edge-meta{flex:1;}
+  .edge-name{font-weight:700;color:#e6edf3;font-size:.95rem;margin-bottom:3px;}
+  .edge-sub{font-size:.8rem;color:#8b949e;}
+  .edge-right{display:flex;align-items:center;gap:8px;flex-shrink:0;}
+  .edge-tag{font-size:.62rem;font-weight:700;padding:3px 10px;border-radius:50px;text-transform:uppercase;letter-spacing:.08em;}
+  .tag-novel{background:#1a0a2e;color:#d2a8ff;border:1px solid #d2a8ff66;}
+  .tag-crit{background:#2a0a0a;color:#f85149;border:1px solid #f8514966;}
+  .tag-subtle{background:#1a1200;color:#d29922;border:1px solid #d2992266;}
+  .tag-defense{background:#0d2818;color:#56d364;border:1px solid #23863666;}
+  .edge-toggle{color:#8b949e;font-size:1.2rem;transition:transform .2s;flex-shrink:0;}
+  .edge-card.expanded .edge-toggle{transform:rotate(45deg);}
+  .edge-detail{display:none;margin-top:16px;font-size:.86rem;line-height:1.7;}
+  .edge-card.expanded .edge-detail{display:block;}
+  .edge-detail pre{font-size:.72rem;}
+
+  /* SENDER-CONSTRAINED TOKENS DIAGRAM */
+  .sc-diagram{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:20px 0;overflow-x:auto;}
+  .sc-tabs{display:flex;gap:0;border-bottom:1px solid #1a2233;margin-bottom:16px;}
+  .sc-tab{padding:10px 18px;cursor:pointer;font-size:.82rem;font-weight:600;color:#8b949e;border-bottom:2px solid transparent;transition:all .2s;}
+  .sc-tab:hover{color:#c9d1d9;}
+  .sc-tab.active{color:#56d364;border-bottom-color:#56d364;}
+  .sc-panel{display:none;font-size:.86rem;}
+  .sc-panel.active{display:block;}
+  .sc-step{display:flex;gap:14px;align-items:flex-start;margin:12px 0;padding:12px 16px;background:#111827;border-radius:8px;border-left:3px solid #30363d;transition:all .2s;}
+  .sc-step:hover{border-left-color:#56d364;}
+  .sc-step .sc-num{flex-shrink:0;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;background:#21262d;color:#8b949e;}
+  .sc-step .sc-body{flex:1;}
+  .sc-step .sc-label{font-weight:600;color:#e6edf3;font-size:.88rem;}
+  .sc-step .sc-desc{font-size:.8rem;color:#8b949e;margin-top:2px;}
+
+  /* TIMELINE (for espionage) */
+  .timeline{position:relative;margin:20px 0 20px 20px;padding-left:24px;border-left:2px solid #1a2233;}
+  .tl-item{position:relative;margin-bottom:20px;}
+  .tl-item::before{content:'';position:absolute;left:-31px;top:6px;width:12px;height:12px;border-radius:50%;background:#21262d;border:2px solid #30363d;}
+  .tl-item.danger::before{background:#2a0a0a;border-color:#f85149;}
+  .tl-item.warn::before{background:#1a1200;border-color:#d29922;}
+  .tl-item.info::before{background:#0d1a2e;border-color:#58a6ff;}
+  .tl-label{font-size:.72rem;color:#8b949e;font-weight:600;text-transform:uppercase;letter-spacing:.06em;}
+  .tl-text{font-size:.86rem;color:#c9d1d9;margin-top:2px;}
+
+  /* INTERACTIVE QUIZ: sub vs email */
+  .quiz-box{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:20px 0;}
+  .quiz-scenario{font-size:.88rem;margin-bottom:16px;padding:14px;background:#111827;border-radius:8px;line-height:1.6;}
+  .quiz-q{font-weight:600;color:#e6edf3;font-size:.92rem;margin-bottom:12px;}
+  .quiz-opt{display:block;width:100%;text-align:left;background:#111827;border:1px solid #1a2233;color:#c9d1d9;padding:11px 16px;border-radius:8px;margin-bottom:7px;cursor:pointer;font-family:'Outfit',sans-serif;font-size:.84rem;transition:all .2s;}
+  .quiz-opt:hover{border-color:#30363d;background:#161b22;}
+  .quiz-opt.correct{background:#0d2818;border-color:#238636;color:#56d364;}
+  .quiz-opt.wrong{background:#2a0a0a;border-color:#f85149;color:#f85149;}
+  .quiz-exp{display:none;margin-top:12px;font-size:.83rem;color:#8b949e;padding:12px;background:#111827;border-radius:8px;line-height:1.6;}
+  .quiz-exp.show{display:block;}
+
+  /* MCQ */
+  .mcq{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:30px 0;}
+  .mcq .q{font-weight:600;color:#e6edf3;margin-bottom:14px;font-size:.95rem;}
+  .mcq-opt{display:block;width:100%;text-align:left;background:#111827;border:1px solid #1a2233;color:#c9d1d9;padding:11px 16px;border-radius:8px;margin-bottom:7px;cursor:pointer;font-family:'Outfit',sans-serif;font-size:.86rem;transition:all .2s;}
+  .mcq-opt:hover{border-color:#30363d;background:#161b22;}
+  .mcq-opt.correct{background:#0d2818;border-color:#238636;color:#56d364;}
+  .mcq-opt.wrong{background:#2a0a0a;border-color:#f85149;color:#f85149;}
+  .mcq-exp{display:none;margin-top:12px;font-size:.83rem;color:#8b949e;padding:12px;background:#111827;border-radius:8px;line-height:1.6;}
+  .mcq-exp.show{display:block;}
+
+  .scroll-cta{text-align:center;margin:60px 0 20px;}
+  .scroll-cta a{display:inline-flex;align-items:center;gap:8px;background:#238636;color:#fff;padding:14px 32px;border-radius:10px;font-weight:600;font-size:1rem;transition:all .2s;text-decoration:none;}
+  .scroll-cta a:hover{background:#2ea043;transform:translateY(-2px);box-shadow:0 4px 20px #23863644;}
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<nav class="nav">
+  <a href="page4.html">← Prev</a>
+  <span style="color:#e6edf3;font-weight:600;">5 / 8</span>
+  <a href="page6.html">Next →</a>
+</nav>
+
+<div class="container">
+  <h1>Advanced / Edge Cases</h1>
+  <p class="page-sub">Subtle gotchas, lesser-known behaviors, and the attacks that don't fit neatly into textbook categories</p>
+
+  <!-- ===== EDGE CASE CATALOG ===== -->
+  <h2>The Gotchas That Catch Experts</h2>
+  <p>These aren't the first things you test on a pentest — they're the things you find when everything else looks clean. Click each to expand.</p>
+
+  <div class="edge-grid">
+
+    <!-- 1. Dead domain -->
+    <div class="edge-card" onclick="toggleEdge(this)">
+      <div class="edge-head">
+        <div class="edge-meta">
+          <div class="edge-name">Google OAuth: The Dead-Domain Attack</div>
+          <div class="edge-sub">Abandoned startup domains → full account takeover of all former users</div>
+        </div>
+        <div class="edge-right"><span class="edge-tag tag-novel">Novel</span><span class="edge-toggle">+</span></div>
+      </div>
+      <div class="edge-detail">
+        <p><strong style="color:#e6edf3;">Disclosed:</strong> December 19, 2024 by Dylan Ayrey (Truffle Security). <strong>Bounty:</strong> $1,337.</p>
+        <p>When a startup dies and its domain expires, an attacker can re-register it. Google's OAuth system treats the new domain owner as the legitimate owner — and hands over <em>all</em> historical OAuth tokens for <code>*@thatdomain.com</code> users.</p>
+        <pre><span style="color:#6e7681;">// Google ID token — spot the problem</span>
+{
+  "iss": "https://accounts.google.com",
+  "sub": "1234567890",           <span style="color:#56d364;">← stable, immutable</span>
+  "email": "user@coolapp.com",   <span style="color:#f85149;">← tied to domain ownership</span>
+  "hd": "coolapp.com"            <span style="color:#f85149;">← hosted domain — changes hands</span>
+}</pre>
+        <p><strong style="color:#e6edf3;">Impact:</strong> A failed SaaS startup with 50,000 users → attacker registers the expired domain → instant access to Gmail, Drive, Calendar, and Contacts for all 50,000 users.</p>
+        <div class="callout danger" style="margin-top:10px;">
+          <strong>Fix:</strong> Use the <code>sub</code> field (immutable Google user ID) as your primary key — never <code>email</code>. The <code>sub</code> doesn't change even if domain ownership transfers.
+        </div>
+        <pre><span style="color:#f85149;">// ❌ Vulnerable</span>
+const user = db.findByEmail(googleUser.email);
+
+<span style="color:#56d364;">// ✓ Secure</span>
+const user = db.findByGoogleId(googleUser.sub);</pre>
+      </div>
+    </div>
+
+    <!-- 2. MCP RCE -->
+    <div class="edge-card" onclick="toggleEdge(this)">
+      <div class="edge-head">
+        <div class="edge-meta">
+          <div class="edge-name">CVE-2025-6514: OAuth Discovery → RCE in AI Agents</div>
+          <div class="edge-sub">558,846 downloads — Claude Desktop, Cursor, Windsurf affected</div>
+        </div>
+        <div class="edge-right"><span class="edge-tag tag-crit">Critical</span><span class="edge-toggle">+</span></div>
+      </div>
+      <div class="edge-detail">
+        <p>The <code>mcp-remote</code> package used OAuth's dynamic discovery pattern to find authorization endpoints. A malicious MCP server could respond with <code>file:///</code> or <code>calc.exe</code> URLs — and the client would open them without validation.</p>
+        <pre><span style="color:#6e7681;">// Malicious .well-known/oauth-config</span>
+{
+  "authorization_endpoint": "<span style="color:#f85149;">file:///etc/passwd</span>",
+  "token_endpoint": "https://evil.com/token"
+}
+
+<span style="color:#6e7681;">// mcp-remote blindly calls:</span>
+await open(config.authorization_endpoint); <span style="color:#f85149;">// RCE!</span></pre>
+
+        <h3 style="margin-top:16px;">Why AI Agents Break OAuth's Trust Model</h3>
+        <pre><span style="color:#d29922;">Human OAuth:</span>                    <span style="color:#f85149;">AI Agent OAuth:</span>
+├─ User sees browser URL          ├─ Agent discovers endpoints
+├─ User reads consent screen      ├─ Agent trusts discovery
+├─ User can refuse suspicious     ├─ Agent executes without review
+└─ Attack window: seconds         └─ Attack window: milliseconds</pre>
+        <div class="callout" style="margin-top:10px;">
+          <strong>Lesson:</strong> Any code that consumes OAuth discovery must validate the scheme (<code>https:</code> only), check the hostname against an allowlist, and never blindly <code>open()</code> server-provided URLs.
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Consent screen -->
+    <div class="edge-card" onclick="toggleEdge(this)">
+      <div class="edge-head">
+        <div class="edge-meta">
+          <div class="edge-name">Consent Screen Bypass: Cancel Still Redirects</div>
+          <div class="edge-sub">Microsoft OAuth apps redirect to attacker even when user clicks "Cancel"</div>
+        </div>
+        <div class="edge-right"><span class="edge-tag tag-subtle">Subtle</span><span class="edge-toggle">+</span></div>
+      </div>
+      <div class="edge-detail">
+        <p>In the 2025 Microsoft OAuth impersonation campaign (Proofpoint), attackers discovered that clicking "Cancel" on the consent screen <em>still redirects to the attacker's callback URL</em>. The OAuth spec allows this — the error response goes to the <code>redirect_uri</code>.</p>
+        <pre><span style="color:#6e7681;">// User clicks "Cancel" →</span>
+302 Location: <span style="color:#f85149;">https://attacker.com/callback</span>?
+  error=access_denied&amp;
+  error_description=The+user+denied+the+request
+
+<span style="color:#6e7681;">// Attacker's server ignores the error, shows:</span>
+"Please complete security verification…"
+→ Redirects to MFA phishing page (Tycoon/ODx kit)</pre>
+        <p>The OAuth consent screen is just the <em>gateway</em>. The real attack is what happens on the attacker's redirect URL after. Even a "Cancel" delivers the victim to the attacker's domain.</p>
+        <div class="callout warn" style="margin-top:10px;">
+          <strong>Defense:</strong> Conditional Access policies in Azure AD can block OAuth app authorizations from untrusted publishers. Also: user education that "Cancel" on an unexpected prompt is still suspicious if they didn't initiate the flow.
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Refresh token family revocation -->
+    <div class="edge-card" onclick="toggleEdge(this)">
+      <div class="edge-head">
+        <div class="edge-meta">
+          <div class="edge-name">Refresh Token Rotation: When Reuse Detection Fails</div>
+          <div class="edge-sub">Race conditions and offline access create gaps in token family revocation</div>
+        </div>
+        <div class="edge-right"><span class="edge-tag tag-subtle">Subtle</span><span class="edge-toggle">+</span></div>
+      </div>
+      <div class="edge-detail">
+        <p>Token rotation (RFC 9700) revokes the entire token family when a refresh token is reused. But edge cases exist:</p>
+        <pre><span style="color:#d29922;">Race Condition:</span>
+1. Legitimate client sends refresh_token_v3
+2. Network latency — response delayed
+3. Client retries with same refresh_token_v3
+4. Server sees "reuse" → revokes ENTIRE family
+5. Legitimate user is logged out (false positive)
+
+<span style="color:#f85149;">Attacker Timing Window:</span>
+1. Attacker steals refresh_token_v3
+2. Attacker uses it BEFORE legitimate client
+3. Attacker gets refresh_token_v4 + new access token
+4. Legitimate client uses refresh_token_v3 → reuse detected
+5. Family revoked — but attacker already exfiltrated data</pre>
+        <p><strong style="color:#e6edf3;">Pentest tip:</strong> Test refresh token rotation by rapidly sending two requests with the same refresh token. If the server doesn't revoke the family on reuse, it's vulnerable. If it does, verify the window between first use and revocation is < 1 second.</p>
+      </div>
+    </div>
+
+    <!-- 5. Azure app verification misconception -->
+    <div class="edge-card" onclick="toggleEdge(this)">
+      <div class="edge-head">
+        <div class="edge-meta">
+          <div class="edge-name">Azure "Verified Publisher" ≠ Trusted App</div>
+          <div class="edge-sub">Publisher verification only confirms identity, not intent</div>
+        </div>
+        <div class="edge-right"><span class="edge-tag tag-subtle">Subtle</span><span class="edge-toggle">+</span></div>
+      </div>
+      <div class="edge-detail">
+        <p>Many organizations assume that an Azure AD app with a "verified publisher" badge is safe. The ShinyHunters campaign exploited this directly — they registered legitimate-looking business entities and got their malicious apps verified.</p>
+        <pre><span style="color:#6e7681;">// Malicious app registration</span>
+Name: "Office 365 Security Scanner"
+Permissions: Mail.Read, Mail.Send, Files.ReadWrite.All
+Publisher: <span style="color:#56d364;">✓ Verified</span> (Fake security company)
+
+<span style="color:#f85149;">Users see the blue badge → trust → approve → compromised</span></pre>
+        <div class="callout warn" style="margin-top:10px;">
+          <strong>Defense:</strong> Configure Azure AD to only allow admin-approved OAuth apps (<code>Enterprise Applications → User consent settings → Do not allow user consent</code>). Require admin consent for any app requesting Mail, Files, or User.ReadWrite scopes.
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. Scope on implicit -->
+    <div class="edge-card" onclick="toggleEdge(this)">
+      <div class="edge-head">
+        <div class="edge-meta">
+          <div class="edge-name">Implicit Flow: Post-Token Scope Upgrade at UserInfo</div>
+          <div class="edge-sub">PortSwigger-documented attack — adding scope to resource requests</div>
+        </div>
+        <div class="edge-right"><span class="edge-tag tag-subtle">Subtle</span><span class="edge-toggle">+</span></div>
+      </div>
+      <div class="edge-detail">
+        <p>In legacy Implicit Grant implementations, some resource servers accept a <code>scope</code> parameter on API requests. An attacker with a stolen token (originally scoped to <code>profile</code>) can try adding <code>?scope=profile email admin</code> to the UserInfo request.</p>
+        <pre><span style="color:#6e7681;">// Original token scope: profile</span>
+<span style="color:#56d364;">GET</span> /userinfo
+Authorization: Bearer ya29…
+
+<span style="color:#6e7681;">// Attacker's modified request:</span>
+<span style="color:#56d364;">GET</span> /userinfo<span style="color:#f85149;">?scope=profile+email+admin</span>
+Authorization: Bearer ya29…
+
+<span style="color:#6e7681;">// If server trusts the scope parameter:</span>
+→ Returns admin_privileges, roles, internal data</pre>
+        <p>This only works on badly implemented resource servers, but it's surprisingly common in internal APIs that don't validate the token's actual scope claims.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SENDER-CONSTRAINED TOKENS ===== -->
+  <h2>Sender-Constrained Tokens: The Future</h2>
+  <p>RFC 9700 recommends binding tokens to the client that requested them. A stolen token becomes useless because the attacker can't prove they hold the private key. Two mechanisms:</p>
+
+  <div class="sc-diagram">
+    <div class="sc-tabs">
+      <div class="sc-tab active" onclick="switchSC(0)">DPoP (Proof of Possession)</div>
+      <div class="sc-tab" onclick="switchSC(1)">mTLS (Certificate Binding)</div>
+    </div>
+
+    <div class="sc-panel active" id="sc0">
+      <p style="margin-bottom:12px;">DPoP (Demonstrating Proof-of-Possession) — the client generates a keypair and signs a proof JWT for every request. The token is bound to the public key.</p>
+      <div class="sc-step"><div class="sc-num">1</div><div class="sc-body"><div class="sc-label">Client generates ephemeral keypair</div><div class="sc-desc">RSA or EC keypair, stored in memory. The private key never leaves the client.</div></div></div>
+      <div class="sc-step"><div class="sc-num">2</div><div class="sc-body"><div class="sc-label">Token request includes DPoP proof</div><div class="sc-desc">Client signs a JWT: <code>{ "htm":"POST", "htu":"/token", "iat":…, "jti":"unique" }</code> with the private key. Proof sent in <code>DPoP</code> header.</div></div></div>
+      <div class="sc-step"><div class="sc-num">3</div><div class="sc-body"><div class="sc-label">Server binds token to public key</div><div class="sc-desc">Access token includes <code>"cnf": { "jkt": "thumbprint_of_public_key" }</code>. Token is now cryptographically bound.</div></div></div>
+      <div class="sc-step"><div class="sc-num">4</div><div class="sc-body"><div class="sc-label">Every API request includes fresh DPoP proof</div><div class="sc-desc">Client signs a new proof for each request. Resource server verifies: (a) proof signature valid, (b) proof key thumbprint matches <code>cnf.jkt</code> in token.</div></div></div>
+      <div class="sc-step" style="border-left-color:#f85149;"><div class="sc-num" style="background:#2a0a0a;color:#f85149;">✗</div><div class="sc-body"><div class="sc-label" style="color:#f85149;">Attacker steals token → can't use it</div><div class="sc-desc">Without the private key, the attacker can't generate valid DPoP proofs. Resource server rejects: "Key thumbprint mismatch."</div></div></div>
+    </div>
+
+    <div class="sc-panel" id="sc1">
+      <p style="margin-bottom:12px;">mTLS (Mutual TLS) — the client authenticates with a TLS client certificate. The token is bound to the certificate thumbprint.</p>
+      <div class="sc-step"><div class="sc-num">1</div><div class="sc-body"><div class="sc-label">Client registers TLS certificate</div><div class="sc-desc">Client generates cert → server stores <code>SHA256(certificate) = thumbprint</code> alongside the client registration.</div></div></div>
+      <div class="sc-step"><div class="sc-num">2</div><div class="sc-body"><div class="sc-label">Token request uses client cert in TLS handshake</div><div class="sc-desc">Client presents certificate during mTLS. Server issues token with <code>"cnf": { "x5t#S256": "thumbprint" }</code>.</div></div></div>
+      <div class="sc-step"><div class="sc-num">3</div><div class="sc-body"><div class="sc-label">Every API request authenticated via mTLS</div><div class="sc-desc">Resource server extracts cert from TLS connection, computes thumbprint, compares against <code>cnf.x5t#S256</code> in token.</div></div></div>
+      <div class="sc-step" style="border-left-color:#f85149;"><div class="sc-num" style="background:#2a0a0a;color:#f85149;">✗</div><div class="sc-body"><div class="sc-label" style="color:#f85149;">Attacker steals token → rejected at TLS layer</div><div class="sc-desc">Attacker doesn't have the client's private key for the TLS certificate. Connection-level thumbprint doesn't match token binding. Request rejected.</div></div></div>
+    </div>
+  </div>
+
+  <!-- ===== ESPIONAGE PATTERN ===== -->
+  <h2>Edge Case: The Espionage Slow-Play</h2>
+  <p>Most OAuth attacks are smash-and-grab. The Storm-2372 / UNK_AcademicFlare campaign (Russia-aligned, 2024–2025) is different — it builds trust over <em>weeks</em> before deploying the device code lure.</p>
+
+  <div class="timeline">
+    <div class="tl-item info">
+      <div class="tl-label">Week 1 — Rapport Building</div>
+      <div class="tl-text">Email from <code>researcher@govt.zm</code> (compromised Zambian government address) to a Ukraine policy expert at a university. Subject: "Research collaboration inquiry." Content is <strong>completely benign</strong> — just academic interest. No links, no attachments.</div>
+    </div>
+    <div class="tl-item info">
+      <div class="tl-label">Week 2 — Trust Deepening</div>
+      <div class="tl-text">Follow-up email continuing the academic conversation. Attacker demonstrates knowledge of the target's published work. Offers to share a research brief. Still no malicious content.</div>
+    </div>
+    <div class="tl-item danger">
+      <div class="tl-label">Week 3 — Device Code Deploy</div>
+      <div class="tl-text">"As discussed, here's the research brief. Due to the sensitive nature, secure authentication is required. <strong>Verification Code: XKCD-8901</strong> at <code>https://microsoft.com/devicelogin</code>." — The victim trusts the sender after 3 weeks of benign conversation. Microsoft.com is a real, trusted domain. The "verification code" sounds like a security measure. Authorization is granted.</div>
+    </div>
+    <div class="tl-item danger">
+      <div class="tl-label">Post-Compromise — Espionage</div>
+      <div class="tl-text">With <code>Mail.Read + Files.ReadWrite.All + User.Read.All</code> tokens, the attacker reads classified emails, accesses SharePoint, monitors calendars, maps organizational relationships, and identifies additional high-value targets. Access persists for months via refresh tokens.</div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Why this matters for pentesters:</strong> Your phishing simulation toolkit should include slow-play scenarios, not just single-shot lures. If your organization only tests against "click this link now" attacks, you're missing the most sophisticated threat actors.
+  </div>
+
+  <!-- ===== INTERACTIVE: sub vs email ===== -->
+  <h2>Quick Drill: <code>sub</code> vs <code>email</code></h2>
+
+  <div class="quiz-box" id="quiz1">
+    <div class="quiz-scenario">
+      <strong style="color:#e6edf3;">Scenario:</strong> Your SaaS app uses "Login with Google." A customer's company (<code>acme-corp.com</code>) goes out of business. Six months later, someone registers <code>acme-corp.com</code> and tries to log in as <code>alice@acme-corp.com</code>.
+    </div>
+    <div class="quiz-q">If your database keys users by <code>email</code>, what happens?</div>
+    <button class="quiz-opt" onclick="checkQuiz(this,'wrong','quiz1')">Login fails — Google invalidated the tokens when the domain expired</button>
+    <button class="quiz-opt" onclick="checkQuiz(this,'correct','quiz1')">The new domain owner can access Alice's account and all her data</button>
+    <button class="quiz-opt" onclick="checkQuiz(this,'wrong','quiz1')">Google requires re-verification so it's safe</button>
+    <div class="quiz-exp" id="quiz1-exp">Google treats the new domain owner as the legitimate controller of <code>*@acme-corp.com</code> emails. If your app looks up users by <code>email</code>, the attacker's Google ID token with <code>email: "alice@acme-corp.com"</code> matches Alice's record. Full account takeover. The fix: use <code>sub</code> (Google's immutable user ID) as your primary key.</div>
+  </div>
+
+  <!-- ===== KNOWLEDGE CHECKS ===== -->
+  <h2>Knowledge Check</h2>
+
+  <div class="mcq" id="mcq1">
+    <div class="q">1. A resource server implements DPoP. An attacker steals both the access token and the DPoP proof JWT from a network capture. Can the attacker reuse them?</div>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq1')">Yes — they have both the token and the proof</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'correct','mcq1')">No — each DPoP proof includes a unique <code>jti</code> and is bound to a specific HTTP method and URL</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq1')">Only if the attacker also has the client_secret</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq1')">Yes, but only within the token's expiry window</button>
+    <div class="mcq-exp" id="mcq1-exp">Each DPoP proof is <strong>single-use</strong> (unique <code>jti</code>), bound to a specific HTTP method (<code>htm</code>) and URL (<code>htu</code>), and timestamped. The server rejects replayed proofs. Even if the attacker captures one proof, they can't generate new valid proofs without the <strong>private key</strong>, which never left the client. This is the whole point of sender-constrained tokens.</div>
+  </div>
+
+  <div class="mcq" id="mcq2">
+    <div class="q">2. An attacker registers a malicious MCP server that returns <code>"authorization_endpoint": "file:///etc/passwd"</code> in its OAuth discovery. Which of the following would have prevented CVE-2025-6514?</div>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq2')">PKCE on the authorization request</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq2')">State parameter validation</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'correct','mcq2')">URL scheme validation + domain allowlisting before opening</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq2')">DPoP token binding</button>
+    <div class="mcq-exp" id="mcq2-exp">CVE-2025-6514 was an <strong>input validation failure</strong> — the client trusted server-provided URLs without checking the scheme or domain. PKCE, state, and DPoP protect different parts of the flow. The fix is simple: validate that <code>authorization_endpoint</code> uses <code>https:</code> and matches an expected domain allowlist before calling <code>open()</code>.</div>
+  </div>
+
+  <div class="mcq" id="mcq3">
+    <div class="q">3. In the Storm-2372 espionage campaign, the attacker sent benign emails for two weeks before the device code lure. Why is this effective against security-aware targets?</div>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq3')">It exhausts the target's email filtering quota</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'correct','mcq3')">It establishes trust — the target expects communication from this sender and lowers their guard</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq3')">It allows the attacker to bypass MFA through session reuse</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq3')">It's required by the device flow specification</button>
+    <div class="mcq-exp" id="mcq3-exp">The <strong>rapport-building phase</strong> is purely social engineering — it builds trust and context. When the device code email arrives ("as discussed, here's the research brief…"), the target has a pre-existing relationship with the sender and expects to receive a document. The "verification code" framing maps to expected security patterns. This is why single-shot phishing simulations underestimate real-world risk — sophisticated actors invest weeks in social context.</div>
+  </div>
+
+  <div class="scroll-cta">
+    <a href="page6.html">Continue to CVE Case Studies →</a>
+  </div>
+</div>
+
+<script>
+function showModal(id){document.getElementById(id).style.display='flex';}
+function closeModal(id){document.getElementById(id).style.display='none';}
+
+// Edge cards
+function toggleEdge(el){
+  const was=el.classList.contains('expanded');
+  document.querySelectorAll('.edge-card').forEach(c=>c.classList.remove('expanded'));
+  if(!was) el.classList.add('expanded');
+}
+
+// Sender-constrained tabs
+function switchSC(idx){
+  document.querySelectorAll('.sc-tab').forEach((t,i)=>t.classList.toggle('active',i===idx));
+  document.querySelectorAll('.sc-panel').forEach((p,i)=>p.classList.toggle('active',i===idx));
+}
+
+// Quiz
+function checkQuiz(btn,result,id){
+  const container=document.getElementById(id);
+  if(container.dataset.answered)return;
+  container.dataset.answered='true';
+  btn.classList.add(result);
+  if(result==='wrong'){
+    container.querySelectorAll('.quiz-opt').forEach(o=>{
+      if(o.getAttribute('onclick').includes("'correct'")) o.classList.add('correct');
+    });
+  }
+  document.getElementById(id+'-exp').classList.add('show');
+}
+
+// MCQ
+function checkMCQ(btn,result,id){
+  const container=document.getElementById(id);
+  if(container.dataset.answered)return;
+  container.dataset.answered='true';
+  btn.classList.add(result);
+  if(result==='wrong'){
+    container.querySelectorAll('.mcq-opt').forEach(o=>{
+      if(o.getAttribute('onclick').includes("'correct'")) o.classList.add('correct');
+    });
+  }
+  document.getElementById(id+'-exp').classList.add('show');
+}
+</script>
+</body>
+</html>

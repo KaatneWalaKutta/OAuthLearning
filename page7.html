@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OAuth 2.0 Security Deep Dive — Page 7: Mastery MCQs</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Outfit',sans-serif;background:#000;color:#aaa;line-height:1.6;}
+  code{font-family:'JetBrains Mono',monospace;font-size:.85em;color:#888;}
+  a{color:#888;text-decoration:none;}
+  a:hover{color:#ccc;}
+
+  .nav{position:fixed;top:0;left:0;right:0;background:#000;border-bottom:1px solid #161616;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;z-index:100;font-size:.85rem;}
+  .progress{position:fixed;top:0;left:0;height:2px;background:#444;width:87.5%;z-index:200;}
+
+  .container{max-width:640px;margin:0 auto;padding:70px 20px 80px;}
+  h1{font-size:1.6rem;font-weight:700;color:#ddd;margin-bottom:4px;}
+  .sub{color:#555;font-size:.88rem;margin-bottom:48px;}
+  .score-bar{color:#555;font-size:.82rem;margin-bottom:36px;padding-bottom:16px;border-bottom:1px solid #111;}
+  .score-bar span{color:#ddd;font-weight:700;}
+
+  .q-block{margin-bottom:40px;padding-bottom:32px;border-bottom:1px solid #0a0a0a;}
+  .q-num{font-size:.7rem;color:#333;text-transform:uppercase;letter-spacing:.15em;margin-bottom:6px;}
+  .q-text{font-size:.95rem;color:#ccc;font-weight:600;margin-bottom:14px;line-height:1.5;}
+  .q-text code{background:#111;padding:2px 5px;border-radius:3px;}
+  .q-opt{display:block;width:100%;text-align:left;background:transparent;border:1px solid #161616;color:#888;padding:10px 14px;border-radius:4px;margin-bottom:5px;cursor:pointer;font-family:'Outfit',sans-serif;font-size:.84rem;transition:all .15s;}
+  .q-opt:hover{border-color:#333;color:#bbb;}
+  .q-opt.correct{border-color:#2a5a2a;color:#6a6;background:#0a140a;}
+  .q-opt.wrong{border-color:#4a2020;color:#a66;background:#140a0a;}
+  .q-exp{display:none;margin-top:10px;font-size:.8rem;color:#555;line-height:1.6;padding:10px 12px;border-left:2px solid #1a1a1a;}
+  .q-exp.show{display:block;}
+  .q-exp strong{color:#888;}
+
+  .final{text-align:center;margin:48px 0 20px;padding-top:32px;border-top:1px solid #111;}
+  .final a{display:inline-block;color:#aaa;border:1px solid #222;padding:12px 28px;border-radius:4px;font-weight:600;font-size:.9rem;transition:all .15s;}
+  .final a:hover{border-color:#444;color:#ddd;}
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<nav class="nav">
+  <a href="page6.html">← Prev</a>
+  <span style="color:#ddd;font-weight:600;">7 / 8</span>
+  <a href="page8.html">Next →</a>
+</nav>
+
+<div class="container">
+  <h1>Mastery MCQs</h1>
+  <p class="sub">12 questions. Conceptual, pattern recognition, and CVE-based. No going back.</p>
+  <div class="score-bar" id="scoreBar">Score: <span id="scoreVal">0</span> / 12</div>
+
+  <!-- Q1 -->
+  <div class="q-block" id="q1">
+    <div class="q-num">Question 1 — Fundamentals</div>
+    <div class="q-text">OAuth 2.0 is an authorization framework. What additional layer is needed to use it for authentication (i.e., "Login with Google")?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q1')">SAML 2.0</button>
+    <button class="q-opt" onclick="answer(this,'correct','q1')">OpenID Connect (OIDC)</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q1')">Kerberos</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q1')">LDAP</button>
+    <div class="q-exp" id="q1-exp">OIDC adds an <strong>ID token</strong> (always a JWT) on top of OAuth 2.0, providing standardized user identity claims like <code>sub</code>, <code>email</code>, and <code>nonce</code>. Pure OAuth only answers "what can this app access?" — OIDC answers "who is this user?"</div>
+  </div>
+
+  <!-- Q2 -->
+  <div class="q-block" id="q2">
+    <div class="q-num">Question 2 — Grant Types</div>
+    <div class="q-text">Which grant type was weaponized by ShinyHunters (UNC6040) in 2024–2025 to compromise Fortune 500 companies with a 50%+ success rate?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q2')">Implicit Grant</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q2')">Client Credentials</button>
+    <button class="q-opt" onclick="answer(this,'correct','q2')">Device Authorization Grant (Device Flow)</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q2')">Resource Owner Password</button>
+    <div class="q-exp" id="q2-exp">The Device Authorization Grant was designed for input-constrained devices like Smart TVs. ShinyHunters disguised the device code as an "OTP" in phishing emails, directing victims to the <strong>legitimate</strong> <code>microsoft.com/devicelogin</code>. It bypasses all MFA because the user authenticates before the OAuth consent step.</div>
+  </div>
+
+  <!-- Q3 -->
+  <div class="q-block" id="q3">
+    <div class="q-num">Question 3 — PKCE</div>
+    <div class="q-text">An authorization server accepts token requests without <code>code_verifier</code> even though a <code>code_challenge</code> was sent in the authorization request. What is this vulnerability pattern called?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q3')">Redirect URI bypass</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q3')">State parameter CSRF</button>
+    <button class="q-opt" onclick="answer(this,'correct','q3')">PKCE downgrade / "check-if-exists" bypass</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q3')">Scope elevation</button>
+    <div class="q-exp" id="q3-exp">This is the <strong>"check-if-exists" anti-pattern</strong> from CVE-2025-4144 (Cloudflare) and CVE-2024-23647 (Authentik). The server verifies PKCE <em>if</em> the challenge was stored, but doesn't reject its absence. Fix: <code>if (!code_challenge) reject();</code></div>
+  </div>
+
+  <!-- Q4 -->
+  <div class="q-block" id="q4">
+    <div class="q-num">Question 4 — Redirect URI</div>
+    <div class="q-text">Authentik used <code>re.match(configured_uri, received_uri)</code> to validate redirect URIs. Why does <code>https://app0example.com</code> pass when the configured URI is <code>https://app.example.com</code>?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q4')">URL normalization treats <code>0</code> and <code>.</code> as equivalent</button>
+    <button class="q-opt" onclick="answer(this,'correct','q4')">In regex, the unescaped dot matches any single character including <code>0</code></button>
+    <button class="q-opt" onclick="answer(this,'wrong','q4')">DNS wildcard resolution resolves both to the same IP</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q4')">Internationalized domain name (IDN) homograph attack</button>
+    <div class="q-exp" id="q4-exp">CVE-2024-52289. In regular expressions, <code>.</code> is a wildcard matching <strong>any single character</strong>. The configured URI <code>app.example.com</code> becomes a regex pattern where each dot matches <code>0</code>, <code>X</code>, <code>_</code>, or any other character. The fix is exact string comparison: <code>==</code> instead of <code>re.match()</code>.</div>
+  </div>
+
+  <!-- Q5 -->
+  <div class="q-block" id="q5">
+    <div class="q-num">Question 5 — State Parameter</div>
+    <div class="q-text">An attacker captures their own authorization code, then tricks a victim into visiting <code>/callback?code=ATTACKER_CODE</code>. The victim's account is now linked to the attacker's Facebook. What was missing?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q5')">PKCE code_verifier</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q5')">HTTPS encryption</button>
+    <button class="q-opt" onclick="answer(this,'correct','q5')">Session-bound state parameter validation</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q5')">Client secret rotation</button>
+    <div class="q-exp" id="q5-exp">This is a <strong>forced profile linking (CSRF) attack</strong>. The <code>state</code> parameter must be cryptographically random, stored in the user's session, and validated on callback. If the state in the URL doesn't match the session, the request is rejected.</div>
+  </div>
+
+  <!-- Q6 -->
+  <div class="q-block" id="q6">
+    <div class="q-num">Question 6 — Scope Elevation</div>
+    <div class="q-text">A user approves <code>scope=read</code>. The client adds <code>scope=read write delete admin</code> to the token exchange. The server issues a token with admin scope. Which research disclosed this?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q6')">PortSwigger Web Security Academy (2023)</button>
+    <button class="q-opt" onclick="answer(this,'correct','q6')">Doyensec — "Common OAuth Vulnerabilities" (January 2025)</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q6')">Google Project Zero (2024)</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q6')">RFC 9700 security BCP (January 2025)</button>
+    <div class="q-exp" id="q6-exp">Doyensec's January 2025 research found many servers trust the <code>scope</code> in token requests instead of enforcing the originally approved scope. RFC 6749 §3.3 requires the token scope to equal or be narrower than what the user consented to.</div>
+  </div>
+
+  <!-- Q7 -->
+  <div class="q-block" id="q7">
+    <div class="q-num">Question 7 — Token Security</div>
+    <div class="q-text">RFC 9700 recommends "sender-constrained tokens." An attacker steals an access token but can't use it. Which mechanism makes this possible?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q7')">Token encryption with AES-256</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q7')">Short token expiry (15 minutes)</button>
+    <button class="q-opt" onclick="answer(this,'correct','q7')">DPoP or mTLS — token bound to client's cryptographic key</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q7')">Refresh token rotation</button>
+    <div class="q-exp" id="q7-exp"><strong>DPoP</strong> binds the token to an ephemeral keypair via a <code>cnf.jkt</code> claim. <strong>mTLS</strong> binds it to a TLS certificate thumbprint via <code>cnf.x5t#S256</code>. Both make stolen tokens useless — the attacker can't generate valid proofs without the private key.</div>
+  </div>
+
+  <!-- Q8 -->
+  <div class="q-block" id="q8">
+    <div class="q-num">Question 8 — CVE Pattern Recognition</div>
+    <div class="q-text">Two CVEs from different vendors (Authentik 2024, Cloudflare 2025) share the exact same root cause. What is it?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q8')">Both used wildcards in redirect URI matching</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q8')">Both exposed client secrets in JavaScript bundles</button>
+    <button class="q-opt" onclick="answer(this,'correct','q8')">Both treated PKCE as optional — verifying only if <code>code_challenge</code> was present</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q8')">Both failed to validate JWT signatures</button>
+    <div class="q-exp" id="q8-exp">CVE-2024-23647 (Authentik) and CVE-2025-4144 (Cloudflare) both implemented: <code>if (code_challenge) verify();</code> — but never <code>if (!code_challenge) reject();</code>. Omitting <code>code_challenge</code> caused both servers to skip PKCE entirely.</div>
+  </div>
+
+  <!-- Q9 -->
+  <div class="q-block" id="q9">
+    <div class="q-num">Question 9 — Edge Case</div>
+    <div class="q-text">A startup using Google OAuth goes bankrupt. An attacker registers the expired domain. What can the attacker access?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q9')">Nothing — Google revokes tokens when a domain expires</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q9')">Only the startup's Google Workspace data</button>
+    <button class="q-opt" onclick="answer(this,'correct','q9')">All historical OAuth tokens for users who authenticated via that domain</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q9')">Only public profile data</button>
+    <div class="q-exp" id="q9-exp">Dylan Ayrey (Truffle Security), December 2024. Google treats the new domain owner as the legitimate controller of <code>*@domain.com</code>. Fix: use the immutable <code>sub</code> field as your primary user key, never <code>email</code>.</div>
+  </div>
+
+  <!-- Q10 -->
+  <div class="q-block" id="q10">
+    <div class="q-num">Question 10 — Discovery</div>
+    <div class="q-text">You fetch <code>/.well-known/openid-configuration</code> and see <code>"grant_types_supported": ["authorization_code", "implicit", "urn:ietf:params:oauth:grant-type:device_code"]</code>. How many RFC 9700 findings?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q10')">Zero</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q10')">One — the device flow</button>
+    <button class="q-opt" onclick="answer(this,'correct','q10')">One — Implicit Grant is prohibited under RFC 9700</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q10')">Two — both implicit and device flow</button>
+    <div class="q-exp" id="q10-exp">The <strong>Implicit Grant is prohibited</strong> under RFC 9700. The Device Authorization Grant is legitimate (its abuse is a social engineering problem, not a protocol flaw). One finding: remove implicit grant support.</div>
+  </div>
+
+  <!-- Q11 -->
+  <div class="q-block" id="q11">
+    <div class="q-num">Question 11 — AI Agents</div>
+    <div class="q-text">CVE-2025-6514 allowed RCE via OAuth discovery in <code>mcp-remote</code>. What made AI agents uniquely vulnerable compared to human users?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q11')">AI agents use weaker encryption</button>
+    <button class="q-opt" onclick="answer(this,'correct','q11')">AI agents execute server-provided URLs without human review of the destination</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q11')">AI agents don't support PKCE</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q11')">AI agents store tokens in plaintext</button>
+    <div class="q-exp" id="q11-exp">OAuth's trust model assumes a human sees the browser URL and consent screen. AI agents <strong>discover, trust, and execute without human inspection</strong>. The <code>mcp-remote</code> package opened whatever URL the server provided — including <code>file:///</code> and arbitrary commands. Fix: scheme validation + domain allowlist.</div>
+  </div>
+
+  <!-- Q12 -->
+  <div class="q-block" id="q12">
+    <div class="q-num">Question 12 — Espionage Tradecraft</div>
+    <div class="q-text">Storm-2372 spent two weeks sending benign emails before deploying a device code lure. What is the primary purpose of this pre-attack phase?</div>
+    <button class="q-opt" onclick="answer(this,'wrong','q12')">To exhaust email security rate limits</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q12')">To inject tracking pixels for reconnaissance</button>
+    <button class="q-opt" onclick="answer(this,'correct','q12')">To build trust so the target expects communication and lowers their guard</button>
+    <button class="q-opt" onclick="answer(this,'wrong','q12')">To test whether the target's MFA is enabled</button>
+    <div class="q-exp" id="q12-exp">The <strong>rapport-building phase</strong> is social engineering. After two weeks of legitimate academic conversation, the target trusts the sender and interprets the device code as a normal security step. Single-shot phishing simulations underestimate this class of threat actor.</div>
+  </div>
+
+  <div class="final">
+    <a href="page8.html">Finish → Summary & Final Score</a>
+  </div>
+</div>
+
+<script>
+let score = 0;
+let answered = 0;
+
+function answer(btn, result, id) {
+  const block = document.getElementById(id);
+  if (block.dataset.done) return;
+  block.dataset.done = 'true';
+  answered++;
+
+  btn.classList.add(result);
+  if (result === 'correct') {
+    score++;
+  } else {
+    block.querySelectorAll('.q-opt').forEach(o => {
+      if (o.getAttribute('onclick').includes("'correct'")) o.classList.add('correct');
+    });
+  }
+
+  document.getElementById(id + '-exp').classList.add('show');
+  document.getElementById('scoreVal').textContent = score;
+
+  if (answered === 12) {
+    try { sessionStorage.setItem('oauth_mastery_score', score); } catch(e) {}
+  }
+}
+</script>
+</body>
+</html>

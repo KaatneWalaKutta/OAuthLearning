@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OAuth 2.0 Security Deep Dive — Page 8: Summary & Final Challenge</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Outfit',sans-serif;background:#06080d;color:#c4cdd8;line-height:1.7;overflow-x:hidden;}
+  ::selection{background:#238636;color:#fff;}
+  code,pre,.mono{font-family:'JetBrains Mono',monospace;}
+  a{color:#58a6ff;text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  .nav{position:fixed;top:0;left:0;right:0;background:rgba(6,8,13,.92);backdrop-filter:blur(12px);border-bottom:1px solid #151b27;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;z-index:100;font-size:.88rem;}
+  .nav a{color:#8b949e;padding:4px 12px;border-radius:6px;transition:all .2s;}
+  .nav a:hover{color:#c9d1d9;background:#151b27;text-decoration:none;}
+  .nav .disabled{pointer-events:none;opacity:.35;}
+  .progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,#238636,#2ea043,#56d364);width:100%;z-index:200;box-shadow:0 0 12px #23863688;}
+
+  .container{max-width:880px;margin:0 auto;padding:80px 24px 80px;}
+  h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;color:#e6edf3;margin-bottom:8px;letter-spacing:-.02em;}
+  .page-sub{color:#8b949e;font-size:1rem;margin-bottom:40px;font-weight:300;}
+  h2{font-size:1.5rem;font-weight:700;color:#e6edf3;margin:52px 0 16px;padding-top:16px;border-top:1px solid #1a2233;}
+  h2:first-of-type{border-top:none;margin-top:0;}
+  h3{font-size:1.1rem;font-weight:600;color:#c9d1d9;margin:24px 0 10px;}
+  p{margin-bottom:14px;}
+  pre{background:#0d1117;border:1px solid #1a2233;padding:14px;border-radius:8px;overflow-x:auto;font-size:.74rem;line-height:1.65;margin:12px 0;}
+  code{background:#161b22;padding:2px 6px;border-radius:4px;font-size:.85em;}
+  .callout{background:#0d1a2e;border-left:3px solid #58a6ff;padding:14px 18px;border-radius:0 8px 8px 0;margin:18px 0;font-size:.9rem;}
+  .callout.warn{background:#1a1200;border-left-color:#d29922;}
+  .callout.danger{background:#2a0a0a;border-left-color:#f85149;}
+  .callout strong{color:#e6edf3;}
+
+  /* RECAP GRID */
+  .recap-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px;background:#1a2233;border-radius:12px;overflow:hidden;margin:20px 0;}
+  .recap-cell{background:#0a0e16;padding:18px 20px;}
+  .recap-cell .rc-page{font-size:.65rem;color:#8b949e;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px;}
+  .recap-cell .rc-title{font-weight:700;color:#e6edf3;font-size:.92rem;margin-bottom:4px;}
+  .recap-cell .rc-list{font-size:.8rem;color:#8b949e;line-height:1.5;}
+
+  /* COLLAPSIBLE CHEAT SHEET */
+  .cs-section{border:1px solid #1a2233;border-radius:10px;margin:10px 0;overflow:hidden;}
+  .cs-header{padding:14px 20px;background:#0a0e16;cursor:pointer;display:flex;justify-content:space-between;align-items:center;transition:background .2s;}
+  .cs-header:hover{background:#111827;}
+  .cs-header h4{font-size:.92rem;font-weight:700;color:#e6edf3;margin:0;}
+  .cs-toggle{color:#8b949e;font-size:1rem;transition:transform .2s;}
+  .cs-section.open .cs-toggle{transform:rotate(45deg);}
+  .cs-body{display:none;padding:16px 20px;background:#080b10;font-size:.84rem;line-height:1.7;}
+  .cs-section.open .cs-body{display:block;}
+  .cs-body pre{font-size:.72rem;margin:8px 0;}
+  .cs-body code{font-size:.8em;}
+
+  /* MENTAL MODELS */
+  .mm-card{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:16px 0;}
+  .mm-card h4{font-size:1rem;font-weight:700;color:#e6edf3;margin-bottom:8px;}
+  .mm-card .mm-analogy{font-style:italic;color:#d29922;margin-bottom:10px;font-size:.9rem;}
+  .mm-card p{font-size:.86rem;}
+
+  /* FINAL QUIZ */
+  .fq-block{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:20px 0;}
+  .fq-num{font-size:.68rem;color:#30363d;text-transform:uppercase;letter-spacing:.12em;margin-bottom:6px;}
+  .fq-scenario{font-size:.88rem;color:#8b949e;padding:14px;background:#111827;border-radius:8px;margin-bottom:14px;line-height:1.6;}
+  .fq-scenario code{background:#1a2233;}
+  .fq-q{font-weight:600;color:#e6edf3;margin-bottom:12px;font-size:.95rem;}
+  .fq-opt{display:block;width:100%;text-align:left;background:#111827;border:1px solid #1a2233;color:#c9d1d9;padding:11px 16px;border-radius:8px;margin-bottom:7px;cursor:pointer;font-family:'Outfit',sans-serif;font-size:.84rem;transition:all .2s;}
+  .fq-opt:hover{border-color:#30363d;background:#161b22;}
+  .fq-opt.correct{background:#0d2818;border-color:#238636;color:#56d364;}
+  .fq-opt.wrong{background:#2a0a0a;border-color:#f85149;color:#f85149;}
+  .fq-opt.dim{opacity:.4;pointer-events:none;}
+  .fq-exp{display:none;margin-top:12px;font-size:.83rem;color:#8b949e;padding:12px;background:#111827;border-radius:8px;line-height:1.6;border-left:3px solid #238636;}
+  .fq-exp.show{display:block;}
+  .fq-score{text-align:center;font-size:.9rem;color:#8b949e;margin:20px 0;padding:16px;background:#0a0e16;border:1px solid #1a2233;border-radius:10px;}
+  .fq-score span{color:#e6edf3;font-weight:700;font-size:1.1rem;}
+
+  /* LEARNING PATH */
+  .lp-levels{display:flex;flex-direction:column;gap:2px;background:#1a2233;border-radius:12px;overflow:hidden;margin:20px 0;}
+  .lp-level{background:#0a0e16;padding:18px 22px;display:flex;gap:16px;align-items:flex-start;}
+  .lp-badge{flex-shrink:0;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;}
+  .lp-badge.l1{background:#111827;color:#8b949e;border:2px solid #30363d;}
+  .lp-badge.l2{background:#0d1a2e;color:#58a6ff;border:2px solid #58a6ff66;}
+  .lp-badge.l3{background:#1a1200;color:#d29922;border:2px solid #d2992266;}
+  .lp-badge.l4{background:#0d2818;color:#56d364;border:2px solid #23863666;}
+  .lp-body{flex:1;}
+  .lp-title{font-weight:700;color:#e6edf3;font-size:.92rem;}
+  .lp-time{font-size:.72rem;color:#8b949e;margin-bottom:4px;}
+  .lp-desc{font-size:.82rem;color:#8b949e;line-height:1.5;}
+
+  /* RESOURCES */
+  .res-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#1a2233;border-radius:12px;overflow:hidden;margin:20px 0;}
+  .res-cell{background:#0a0e16;padding:18px 20px;}
+  .res-cell h4{font-size:.78rem;color:#8b949e;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;}
+  .res-cell p{font-size:.82rem;margin-bottom:4px;}
+
+  /* COMPLETION */
+  .completion{display:none;text-align:center;padding:60px 24px;position:relative;}
+  .completion.show{display:block;}
+  .completion h2{font-size:2rem;font-weight:800;color:#e6edf3;margin-bottom:8px;}
+  .completion .big-score{font-size:3.8rem;font-weight:800;background:linear-gradient(135deg,#56d364,#58a6ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin:16px 0;}
+  .completion .msg{color:#8b949e;font-size:1rem;margin-bottom:32px;max-width:500px;margin-left:auto;margin-right:auto;}
+  .completion .restart{display:inline-block;background:#238636;color:#fff;padding:14px 32px;border-radius:10px;font-weight:600;font-size:1rem;text-decoration:none;transition:all .2s;}
+  .completion .restart:hover{background:#2ea043;transform:translateY(-2px);}
+
+  /* CONFETTI */
+  .confetti-piece{position:fixed;width:8px;height:8px;z-index:999;pointer-events:none;border-radius:1px;animation:confettiFall linear forwards;}
+  @keyframes confettiFall{
+    0%{opacity:1;transform:translateY(0) rotate(0deg);}
+    100%{opacity:0;transform:translateY(100vh) rotate(720deg);}
+  }
+
+  @media(max-width:640px){
+    .recap-grid{grid-template-columns:1fr;}
+    .res-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<nav class="nav">
+  <a href="page7.html">← Prev</a>
+  <span style="color:#e6edf3;font-weight:600;">8 / 8</span>
+  <a class="disabled" href="#">Next →</a>
+</nav>
+
+<div class="container" id="mainContent">
+  <h1>Summary & Final Challenge</h1>
+  <p class="page-sub">Everything you've learned, distilled. A cheat-sheet you can take into the field. Then prove mastery.</p>
+
+  <!-- ===== RECAP ===== -->
+  <h2>Course Recap</h2>
+  <div class="recap-grid">
+    <div class="recap-cell"><div class="rc-page">Pages 1–2</div><div class="rc-title">Foundations</div><div class="rc-list">OAuth ≠ authentication. 6 grant types. Auth Code + PKCE is the standard. Implicit is dead. Token anatomy: access (short), refresh (long), ID (identity). OAuth 2.1 / RFC 9700 mandates.</div></div>
+    <div class="recap-cell"><div class="rc-page">Page 3</div><div class="rc-title">Core Defenses</div><div class="rc-list">Redirect URI: exact string match only. State: 128-bit entropy, session-bound, single-use. Discovery endpoints map the attack surface. P0–P3 priority matrix.</div></div>
+    <div class="recap-cell"><div class="rc-page">Page 4</div><div class="rc-title">Request Patterns</div><div class="rc-list">Authorization, token exchange, device flow HTTP shapes. Scope injection in token requests. Device code phishing lures. Anomaly recognition.</div></div>
+    <div class="recap-cell"><div class="rc-page">Page 5</div><div class="rc-title">Edge Cases</div><div class="rc-list">Dead-domain token theft. MCP OAuth → RCE. Consent "Cancel" still redirects. Refresh rotation race conditions. DPoP / mTLS token binding.</div></div>
+    <div class="recap-cell"><div class="rc-page">Page 6</div><div class="rc-title">CVEs</div><div class="rc-list">CVE-2024-52289 (regex). CVE-2024-1132 (wildcard). CVE-2025-4144 (PKCE skip). CVE-2024-23647 (PKCE downgrade). The "check-if-exists" anti-pattern.</div></div>
+    <div class="recap-cell"><div class="rc-page">Page 7</div><div class="rc-title">Mastery MCQs</div><div class="rc-list">12 questions across all domains: fundamentals, CVE patterns, token security, scope elevation, device flow phishing, DPoP mechanics.</div></div>
+  </div>
+
+  <!-- ===== CHEAT SHEET ===== -->
+  <h2>Pentester's Cheat Sheet</h2>
+  <p>Collapsible reference — bookmark this page. Click to expand each section.</p>
+
+  <div class="cs-section" onclick="toggleCS(this)">
+    <div class="cs-header"><h4>5-Phase OAuth Pentest Methodology</h4><span class="cs-toggle">+</span></div>
+    <div class="cs-body">
+<pre>Phase 1: RECON
+  curl /.well-known/openid-configuration | jq .
+  Document: endpoints, grant_types, code_challenge_methods
+  Note: does "token" appear in response_types? → Implicit = finding
+  Note: does "plain" appear in code_challenge_methods? → downgrade risk
+
+Phase 2: CLIENT ENUMERATION
+  Search JS bundles / mobile APKs for client_id, client_secret
+  Test client_id validation: does server accept unknown IDs?
+  Enumerate redirect_uris: try registered + variations
+
+Phase 3: FLOW MANIPULATION
+  P0: Omit state → does auth succeed? (CSRF)
+  P0: Omit code_challenge → does auth succeed? (PKCE bypass)
+  P0: Swap redirect_uri → does server reject? (exact match)
+  P1: Set code_challenge_method=plain (downgrade)
+  P1: Reuse authorization code (single-use check)
+  P1: Add scope=admin to token request (scope elevation)
+
+Phase 4: TOKEN ANALYSIS
+  Decode JWT (jwt.io) → check alg, exp, aud, scope
+  Test alg:none → does server accept unsigned tokens?
+  Test expired tokens → are they rejected?
+  Test token on wrong audience → cross-service leak?
+  Test refresh token reuse → does rotation + family revocation work?
+
+Phase 5: BUSINESS LOGIC
+  Account linking: can attacker force-link their identity?
+  Cross-tenant: can tenant A's token access tenant B's data?
+  Logout: are tokens actually revoked?
+  Password change: are existing tokens invalidated?</pre>
+    </div>
+  </div>
+
+  <div class="cs-section" onclick="toggleCS(this)">
+    <div class="cs-header"><h4>RFC Quick Reference</h4><span class="cs-toggle">+</span></div>
+    <div class="cs-body">
+<pre>RFC 6749    OAuth 2.0 core framework
+RFC 6750    Bearer token usage
+RFC 7009    Token revocation
+RFC 7517    JSON Web Key (JWK)
+RFC 7519    JSON Web Token (JWT)
+RFC 7636    PKCE (Proof Key for Code Exchange)
+RFC 7662    Token introspection
+RFC 8252    OAuth for native apps
+RFC 8414    Authorization server metadata
+RFC 9449    DPoP (Demonstrating Proof of Possession)
+RFC 9700    OAuth 2.0 Security BCP (Jan 2025) — THE definitive reference</pre>
+      <p style="margin-top:8px;">When writing findings, always cite the specific RFC section. Reviewers and vendors take RFC references seriously — <code>"Violates RFC 9700 §4.1.3"</code> hits harder than <code>"redirect URI is insecure."</code></p>
+    </div>
+  </div>
+
+  <div class="cs-section" onclick="toggleCS(this)">
+    <div class="cs-header"><h4>CVE Pattern Quick-Match</h4><span class="cs-toggle">+</span></div>
+    <div class="cs-body">
+<pre>You see regex in URI validation      → CVE-2024-52289 (Authentik)
+You see wildcards in redirect URIs    → CVE-2024-1132  (Keycloak)
+PKCE is checked IF present, not reqd  → CVE-2025-4144  (Cloudflare)
+PKCE can be omitted from auth request → CVE-2024-23647 (Authentik)
+Discovery URL opened without validate → CVE-2025-6514  (mcp-remote)
+User keyed by email not sub           → Google dead-domain (Dec 2024)
+Device flow + broad scope + phishing  → ShinyHunters / TA2723 / Storm-2372
+Token request accepts extra scope     → Doyensec scope elevation (Jan 2025)</pre>
+    </div>
+  </div>
+
+  <div class="cs-section" onclick="toggleCS(this)">
+    <div class="cs-header"><h4>One-Liner Test Commands</h4><span class="cs-toggle">+</span></div>
+    <div class="cs-body">
+<pre># Fetch discovery config
+curl -s https://TARGET/.well-known/openid-configuration | jq .
+
+# Test PKCE omission (should fail with 400)
+curl -v "https://TARGET/authorize?response_type=code&amp;client_id=CID\
+&amp;redirect_uri=https://app.com/cb&amp;scope=openid&amp;state=$(openssl rand -hex 16)"
+
+# Test state omission (should fail or add server-side state)
+curl -v "https://TARGET/authorize?response_type=code&amp;client_id=CID\
+&amp;redirect_uri=https://app.com/cb&amp;scope=openid"
+
+# Test redirect URI variation
+curl -v "https://TARGET/authorize?response_type=code&amp;client_id=CID\
+&amp;redirect_uri=https://app.com/cb/&amp;scope=openid&amp;state=test"
+#                                               ^ trailing slash
+
+# Test scope elevation in token exchange
+curl -X POST https://TARGET/token \
+  -d "grant_type=authorization_code&amp;code=CODE&amp;client_id=CID\
+&amp;client_secret=SECRET&amp;redirect_uri=https://app.com/cb\
+&amp;scope=read+write+admin"
+
+# Decode JWT access token
+echo "eyJ..." | cut -d. -f2 | base64 -d 2>/dev/null | jq .</pre>
+    </div>
+  </div>
+
+  <div class="cs-section" onclick="toggleCS(this)">
+    <div class="cs-header"><h4>Vendor Assessment: 8 Questions That Matter</h4><span class="cs-toggle">+</span></div>
+    <div class="cs-body">
+      <p>When evaluating any third-party OAuth integration, these questions expose 90% of risk:</p>
+<pre>1. Is PKCE required for all public clients?         (must: yes, S256 only)
+2. Can PKCE be bypassed by omitting code_challenge?  (must: no)
+3. Is state mandatory and validated on callback?     (must: yes, ≥128 bits)
+4. Is redirect_uri validated via exact string match?  (must: yes, no wildcards)
+5. What's the access token lifetime?                 (must: ≤1 hour)
+6. Is refresh token rotation enabled?                (must: yes)
+7. Are tokens revoked on logout + password change?   (must: yes)
+8. Are client secrets stored in a secrets manager?   (must: yes, rotated ≤90 days)
+
+Pass threshold: 8/8 on critical controls. Any failure = conditional approval with remediation timeline.</pre>
+    </div>
+  </div>
+
+  <!-- ===== MENTAL MODELS ===== -->
+  <h2>Mental Models for OAuth Security</h2>
+  <p>These aren't in the RFCs. They're the conceptual frames that separate script-level testing from expert-level reasoning.</p>
+
+  <div class="mm-card">
+    <h4>The Trust Chain Model</h4>
+    <div class="mm-analogy">"Every OAuth flow is a chain of trust. Your job is to find the weakest link."</div>
+    <p>User trusts the login page (but is it a proxy?). Server trusts the redirect_uri (but is it validated?). Client trusts the authorization code (but is it bound to the client via PKCE?). Resource server trusts the token (but is it sender-constrained?). Each hop is an attack surface. Map the chain, then stress-test each link independently.</p>
+  </div>
+
+  <div class="mm-card">
+    <h4>The "What If Ownership Changes?" Model</h4>
+    <div class="mm-analogy">"Any identifier that depends on DNS, domain, or email is a ticking time bomb."</div>
+    <p>Domains expire. Companies go bankrupt. Email addresses get recycled. If your identity model is built on mutable identifiers (<code>email</code>, <code>hd</code>, domain-based anything), ask: what happens when ownership transfers? Use cryptographically stable identifiers (<code>sub</code>, key thumbprints). This is the lesson of the Google dead-domain attack — and it applies to every OAuth provider, not just Google.</p>
+  </div>
+
+  <div class="mm-card">
+    <h4>The "Defense-in-Depth Stack" Model</h4>
+    <div class="mm-analogy">"PKCE, state, redirect validation, and token binding aren't alternatives — they're layers."</div>
+    <p>PKCE stops code interception. State stops CSRF. Redirect validation stops code theft. Token binding (DPoP/mTLS) stops token theft. Each defends against a <em>different</em> attack. Removing any layer doesn't "weaken" security — it <em>eliminates</em> a specific defense. This is why CVE-2025-4144 (PKCE bypass) + CVE-2025-4143 (redirect bypass) were so devastating together: two layers removed simultaneously.</p>
+  </div>
+
+  <div class="mm-card">
+    <h4>The "Authorization ≠ Authentication" Separator</h4>
+    <div class="mm-analogy">"MFA protects the front door. OAuth consent is the side door."</div>
+    <p>Device flow phishing works because MFA guards authentication (who are you?) but OAuth consent is a separate authorization step (what can this app access?). Defenders who believe MFA solves everything are blind to the side door. Test both doors. Especially when the consent screen can be bypassed, the consent step is invisible, or the user can't tell what they're approving.</p>
+  </div>
+
+  <div class="mm-card">
+    <h4>The "Reject by Default" Principle</h4>
+    <div class="mm-analogy">"If the code checks whether a security parameter exists before enforcing it, it's vulnerable."</div>
+    <p>The #1 pattern across 2024–2025 CVEs: <code>if (param) { enforce(); }</code> instead of <code>if (!param) { reject(); }</code>. This isn't just about PKCE. Apply it everywhere: if state is missing, reject. If redirect_uri doesn't match, reject. If scope exceeds approval, reject. If token is expired, reject. The default state of every security check should be denial.</p>
+  </div>
+
+  <!-- ===== FINAL QUIZ ===== -->
+  <h2>Final Challenge: Scenario-Based</h2>
+  <p>Five scenarios drawn from real engagements. Each requires you to synthesize concepts from multiple pages. Score tracked below.</p>
+
+  <div class="fq-score">Final Score: <span id="fqScore">0</span> / 5</div>
+
+  <!-- Scenario 1 -->
+  <div class="fq-block" id="fq1">
+    <div class="fq-num">Scenario 1</div>
+    <div class="fq-scenario">You're pentesting a B2B SaaS app. You fetch <code>/.well-known/openid-configuration</code> and see <code>"code_challenge_methods_supported": ["plain","S256"]</code>, <code>"response_types_supported": ["code","token"]</code>, and <code>"grant_types_supported": ["authorization_code","urn:ietf:params:oauth:grant-type:device_code"]</code>. You also find a <code>client_secret</code> hardcoded in the mobile app's APK.</div>
+    <div class="fq-q">How many distinct security findings would you report?</div>
+    <button class="fq-opt" onclick="fqAnswer(1,this,false)">2 — the implicit grant and the leaked secret</button>
+    <button class="fq-opt" onclick="fqAnswer(1,this,false)">3 — plain PKCE, implicit grant, leaked secret</button>
+    <button class="fq-opt" onclick="fqAnswer(1,this,true)">4 — plain PKCE method, implicit grant enabled, device flow phishing risk, and client_secret in APK</button>
+    <button class="fq-opt" onclick="fqAnswer(1,this,false)">1 — only the leaked secret matters</button>
+    <div class="fq-exp" id="fq1-exp"><strong>Four findings:</strong> (1) <code>plain</code> PKCE method enables downgrade; (2) <code>token</code> response type means implicit grant is active (prohibited by RFC 9700); (3) device code grant is enabled — test if any registered app can generate codes for phishing; (4) client_secret in mobile APK means the "confidential" client is actually public. Each is independently exploitable and each maps to a different section of the attack surface.</div>
+  </div>
+
+  <!-- Scenario 2 -->
+  <div class="fq-block" id="fq2">
+    <div class="fq-num">Scenario 2</div>
+    <div class="fq-scenario">During a pentest, you capture a token exchange request. The user approved <code>scope=profile</code>. The request includes <code>scope=profile email admin Files.ReadWrite.All</code>. The server responds with <code>"scope": "profile email admin Files.ReadWrite.All"</code> and an access token. You now have admin-level access.</div>
+    <div class="fq-q">You need to explain the root cause to the development team. What do you tell them?</div>
+    <button class="fq-opt" onclick="fqAnswer(2,this,false)">The user's consent screen was spoofed — they actually approved admin scope</button>
+    <button class="fq-opt" onclick="fqAnswer(2,this,true)">The token endpoint trusts the scope parameter from the request instead of enforcing the scope the user originally approved — violating RFC 6749 §3.3</button>
+    <button class="fq-opt" onclick="fqAnswer(2,this,false)">PKCE was bypassed, allowing the attacker to inject arbitrary scopes</button>
+    <button class="fq-opt" onclick="fqAnswer(2,this,false)">The redirect URI was hijacked, and the attacker modified the scope in transit</button>
+    <div class="fq-exp" id="fq2-exp">This is the Doyensec scope elevation pattern (January 2025). The token endpoint must either reject the <code>scope</code> parameter entirely in authorization_code exchanges, or validate that it's a <em>subset</em> of the originally approved scope. The fix: <code>if (!isSubset(requestedScope, approvedScope)) return error('scope escalation');</code>. PKCE and redirect URI are separate defenses for separate attacks.</div>
+  </div>
+
+  <!-- Scenario 3 -->
+  <div class="fq-block" id="fq3">
+    <div class="fq-num">Scenario 3</div>
+    <div class="fq-scenario">Your client uses "Login with Google" for their customer portal. They key user accounts by <code>email</code>. Three of their enterprise customers have shut down in the past year, and their domains are now available for registration. The client also stores sensitive health records.</div>
+    <div class="fq-q">What's your recommendation and what's the urgency?</div>
+    <button class="fq-opt" onclick="fqAnswer(3,this,false)">Low priority — Google handles domain security</button>
+    <button class="fq-opt" onclick="fqAnswer(3,this,false)">Medium — suggest migrating to SAML instead of OAuth</button>
+    <button class="fq-opt" onclick="fqAnswer(3,this,true)">Critical — migrate primary key from email to Google's sub field immediately, and proactively register the expired domains to prevent takeover</button>
+    <button class="fq-opt" onclick="fqAnswer(3,this,false)">High — add MFA to the portal login</button>
+    <div class="fq-exp" id="fq3-exp"><strong>Critical urgency</strong> because of health records. Anyone who re-registers those expired domains can obtain Google OAuth tokens for all former employees, gaining access to the portal. The permanent fix: migrate the user primary key from <code>email</code> to <code>sub</code> (Google's immutable user ID). Short-term: register the expired domains defensively. MFA doesn't help — the attacker would authenticate legitimately through Google with the re-registered domain.</div>
+  </div>
+
+  <!-- Scenario 4 -->
+  <div class="fq-block" id="fq4">
+    <div class="fq-num">Scenario 4</div>
+    <div class="fq-scenario">You're reviewing an OAuth implementation. The authorization server requires PKCE (<code>S256</code>), validates state, uses exact redirect URI matching, and issues short-lived access tokens. But you notice that the mobile app stores refresh tokens in <code>SharedPreferences</code> (Android) without encryption, and the server doesn't implement refresh token rotation.</div>
+    <div class="fq-q">What's the attack path?</div>
+    <button class="fq-opt" onclick="fqAnswer(4,this,false)">No attack — PKCE and state protect the flow</button>
+    <button class="fq-opt" onclick="fqAnswer(4,this,true)">A malware or rooted-device attacker reads the refresh token from SharedPreferences and uses it indefinitely to mint new access tokens — no rotation means no revocation on reuse</button>
+    <button class="fq-opt" onclick="fqAnswer(4,this,false)">Redirect URI bypass via the mobile app's deep link handler</button>
+    <button class="fq-opt" onclick="fqAnswer(4,this,false)">State parameter replay since mobile apps can't generate sufficient entropy</button>
+    <div class="fq-exp" id="fq4-exp">PKCE, state, and redirect validation protect the <em>authorization flow</em>, but not the <em>token at rest</em>. A stolen refresh token is a persistent key to the API. Without rotation, the attacker can use it forever without triggering reuse detection. The fix: (1) encrypt refresh tokens at rest using Android Keystore; (2) enable server-side refresh token rotation so reuse revokes the family; (3) consider sender-constrained tokens (DPoP) so stolen tokens can't be used from a different client.</div>
+  </div>
+
+  <!-- Scenario 5 -->
+  <div class="fq-block" id="fq5">
+    <div class="fq-num">Scenario 5</div>
+    <div class="fq-scenario">Your security team detects that an employee authorized an Azure AD app called "Microsoft 365 Security Compliance Tool" with a verified publisher badge. The app requested <code>Mail.Read</code>, <code>Mail.Send</code>, <code>Files.ReadWrite.All</code>, and <code>User.Read.All</code>. The employee says they received an email from IT asking them to verify their account. You check Azure AD logs and see the app was registered 3 days ago by an external tenant.</div>
+    <div class="fq-q">What happened, and what's the immediate response?</div>
+    <button class="fq-opt" onclick="fqAnswer(5,this,false)">False alarm — verified publisher means Microsoft vetted the app</button>
+    <button class="fq-opt" onclick="fqAnswer(5,this,false)">The employee's password was phished — reset it and enable MFA</button>
+    <button class="fq-opt" onclick="fqAnswer(5,this,true)">Device code or OAuth consent phishing — revoke all tokens for the malicious app, revoke the user's refresh tokens, audit for mail forwarding rules and additional registered apps, and block the app tenant-wide</button>
+    <button class="fq-opt" onclick="fqAnswer(5,this,false)">Ignore it — the app only has read permissions</button>
+    <div class="fq-exp" id="fq5-exp">This matches the <strong>ShinyHunters / 2025 Microsoft OAuth impersonation</strong> pattern exactly. Verified publisher ≠ trusted app — attackers register fake companies to get the badge. <code>Mail.Send</code> means the attacker can phish from the victim's account; <code>Files.ReadWrite.All</code> means full data exfiltration. Immediate actions: (1) revoke consent for the app; (2) revoke all user tokens; (3) check for inbox rules forwarding mail externally; (4) check for additional OAuth apps registered by the compromised session; (5) block the malicious app at the tenant level; (6) enable admin-only consent for apps requesting Mail/Files scopes going forward.</div>
+  </div>
+
+  <!-- ===== LEARNING PATH ===== -->
+  <h2>Where to Go From Here</h2>
+
+  <div class="lp-levels">
+    <div class="lp-level">
+      <div class="lp-badge l1">1</div>
+      <div class="lp-body"><div class="lp-title">Beginner (Month 1–2)</div><div class="lp-time">You're here now</div><div class="lp-desc">Read RFC 6749 and RFC 9700. Set up a local OAuth lab (Keycloak or Authentik). Practice basic attacks: state CSRF, redirect URI manipulation, PKCE omission. Complete PortSwigger's free OAuth labs.</div></div>
+    </div>
+    <div class="lp-level">
+      <div class="lp-badge l2">2</div>
+      <div class="lp-body"><div class="lp-title">Intermediate (Month 3–4)</div><div class="lp-time">Building real skills</div><div class="lp-desc">Master all grant types and OIDC (RFC 7519, 7517). Use Burp Suite's OAUTHScan extension. Conduct full OAuth pentests on bug bounty targets. Report 5+ unique findings. Study DPoP (RFC 9449).</div></div>
+    </div>
+    <div class="lp-level">
+      <div class="lp-badge l3">3</div>
+      <div class="lp-body"><div class="lp-title">Advanced (Month 5–8)</div><div class="lp-time">Specialist territory</div><div class="lp-desc">Build custom testing automation. Contribute to bug bounties targeting OAuth specifically. Study RFC 8252 (native apps) and mTLS. Find 10+ critical vulnerabilities. Write tooling.</div></div>
+    </div>
+    <div class="lp-level">
+      <div class="lp-badge l4">4</div>
+      <div class="lp-body"><div class="lp-title">Expert — Top 10% (Month 9–12+)</div><div class="lp-time">Industry impact</div><div class="lp-desc">Discover novel attack techniques. Present at conferences. Contribute to OAuth standards. Develop defensive strategies. Follow: Philippe De Ryck, Aaron Parecki, Lauritz Holtmann, Dylan Ayrey.</div></div>
+    </div>
+  </div>
+
+  <!-- ===== RESOURCES ===== -->
+  <h2>Essential Resources</h2>
+  <div class="res-grid">
+    <div class="res-cell">
+      <h4>Books</h4>
+      <p>"OAuth 2 in Action" — Richer & Sanso</p>
+      <p>"API Security in Action" — Neil Madden</p>
+      <p>"The Web Application Hacker's Handbook"</p>
+    </div>
+    <div class="res-cell">
+      <h4>Labs & Practice</h4>
+      <p>PortSwigger Web Security Academy (free)</p>
+      <p>PentesterLab OAuth module (pro)</p>
+      <p>HackTheBox OAuth machines</p>
+    </div>
+    <div class="res-cell">
+      <h4>Stay Current</h4>
+      <p>NVD search: keyword "OAuth"</p>
+      <p>PortSwigger Research RSS</p>
+      <p>Risky Business podcast</p>
+    </div>
+    <div class="res-cell">
+      <h4>Tools</h4>
+      <p>Burp Suite + OAUTHScan extension</p>
+      <p>jwt.io for token decoding</p>
+      <p>Custom scripts from this course</p>
+    </div>
+  </div>
+
+  <!-- ===== COMPLETE BUTTON ===== -->
+  <div style="text-align:center;margin:48px 0 0;">
+    <button onclick="showCompletion()" style="background:#238636;color:#fff;border:none;padding:16px 40px;border-radius:10px;font-family:'Outfit',sans-serif;font-weight:700;font-size:1.05rem;cursor:pointer;transition:all .2s;" onmouseover="this.style.background='#2ea043'" onmouseout="this.style.background='#238636'">Complete Course</button>
+  </div>
+</div>
+
+<!-- ===== COMPLETION SCREEN ===== -->
+<div class="completion" id="completionScreen">
+  <h2>Course Complete</h2>
+  <div class="big-score" id="completionScore">—</div>
+  <div class="msg" id="completionMsg"></div>
+  <p style="color:#8b949e;max-width:520px;margin:0 auto 32px;font-size:.9rem;">You've covered 6 grant types, 4 token types, 6+ CVEs, 5 bypass technique families, 3 CSRF attack patterns, 2 sender-constrained token mechanisms, and a complete pentest methodology. Take the cheat sheet into the field.</p>
+  <a class="restart" href="index.html">Restart Course</a>
+</div>
+
+<script>
+function showModal(id){document.getElementById(id).style.display='flex';}
+function closeModal(id){document.getElementById(id).style.display='none';}
+
+// Cheat sheet toggle
+function toggleCS(el){ el.classList.toggle('open'); }
+
+// Final quiz
+let fqScore = 0;
+let fqAnswered = 0;
+
+function fqAnswer(num, btn, isCorrect){
+  const block = document.getElementById('fq'+num);
+  if(block.dataset.done) return;
+  block.dataset.done = 'true';
+  fqAnswered++;
+  btn.classList.add(isCorrect ? 'correct' : 'wrong');
+  block.querySelectorAll('.fq-opt').forEach(o=>{
+    if(o !== btn){
+      if(!isCorrect && o.getAttribute('onclick').includes('true')) o.classList.add('correct');
+      else o.classList.add('dim');
+    }
+  });
+  document.getElementById('fq'+num+'-exp').classList.add('show');
+  if(isCorrect) fqScore++;
+  document.getElementById('fqScore').textContent = fqScore;
+}
+
+// Completion
+function showCompletion(){
+  document.getElementById('mainContent').style.display = 'none';
+  const screen = document.getElementById('completionScreen');
+  screen.classList.add('show');
+
+  const pct = fqAnswered > 0 ? Math.round((fqScore / 5) * 100) : 0;
+  document.getElementById('completionScore').textContent = fqScore + ' / 5';
+
+  let msg = '';
+  if(fqScore === 5) msg = 'Perfect score. You\'re ready to find zero-days in OAuth implementations.';
+  else if(fqScore >= 4) msg = 'Excellent. You have the depth to run professional OAuth pentests.';
+  else if(fqScore >= 3) msg = 'Solid. Review the scenarios you missed — the edge cases matter.';
+  else msg = 'Review pages 3–6 and retake. The scenarios test applied reasoning, not memorization.';
+
+  document.getElementById('completionMsg').textContent = msg;
+
+  // Confetti
+  if(fqScore >= 3) launchConfetti();
+
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function launchConfetti(){
+  const colors = ['#56d364','#58a6ff','#d2a8ff','#f0883e','#e3b341','#f85149','#79c0ff'];
+  for(let i=0;i<120;i++){
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.left = Math.random()*100+'vw';
+    el.style.top = '-10px';
+    el.style.background = colors[Math.floor(Math.random()*colors.length)];
+    el.style.width = (4+Math.random()*8)+'px';
+    el.style.height = (4+Math.random()*8)+'px';
+    el.style.animationDuration = (2+Math.random()*3)+'s';
+    el.style.animationDelay = (Math.random()*2)+'s';
+    el.style.borderRadius = Math.random()>0.5?'50%':'2px';
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(), 6000);
+  }
+}
+</script>
+</body>
+</html>

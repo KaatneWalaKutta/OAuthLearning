@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OAuth 2.0 Security Deep Dive — Page 3: Core Concepts B</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Outfit',sans-serif;background:#06080d;color:#c4cdd8;line-height:1.7;overflow-x:hidden;}
+  ::selection{background:#238636;color:#fff;}
+  code,pre,.mono{font-family:'JetBrains Mono',monospace;}
+  a{color:#58a6ff;text-decoration:none;}
+  a:hover{text-decoration:underline;}
+
+  /* NAV */
+  .nav{position:fixed;top:0;left:0;right:0;background:rgba(6,8,13,.92);backdrop-filter:blur(12px);border-bottom:1px solid #151b27;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;z-index:100;font-size:.88rem;}
+  .nav a{color:#8b949e;padding:4px 12px;border-radius:6px;transition:all .2s;}
+  .nav a:hover{color:#c9d1d9;background:#151b27;text-decoration:none;}
+  .progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,#238636,#2ea043,#56d364);width:37.5%;z-index:200;box-shadow:0 0 12px #23863688;}
+
+  /* LAYOUT */
+  .container{max-width:860px;margin:0 auto;padding:80px 24px 80px;}
+  h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;color:#e6edf3;margin-bottom:8px;letter-spacing:-.02em;}
+  .page-sub{color:#8b949e;font-size:1rem;margin-bottom:40px;font-weight:300;}
+  h2{font-size:1.5rem;font-weight:700;color:#e6edf3;margin:52px 0 16px;padding-top:16px;border-top:1px solid #1a2233;}
+  h2:first-of-type{border-top:none;margin-top:0;}
+  h3{font-size:1.1rem;font-weight:600;color:#c9d1d9;margin:24px 0 10px;}
+  p{margin-bottom:14px;}
+  pre{background:#0d1117;border:1px solid #1a2233;padding:14px;border-radius:8px;overflow-x:auto;font-size:.78rem;line-height:1.6;margin:14px 0;}
+  code{background:#161b22;padding:2px 6px;border-radius:4px;font-size:.85em;}
+  .callout{background:#0d1a2e;border-left:3px solid #58a6ff;padding:14px 18px;border-radius:0 8px 8px 0;margin:18px 0;font-size:.9rem;}
+  .callout.warn{background:#1a1200;border-left-color:#d29922;}
+  .callout.danger{background:#2a0a0a;border-left-color:#f85149;}
+  .callout strong{color:#e6edf3;}
+
+  /* INTERACTIVE REDIRECT URI TESTER */
+  .uri-tester{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:20px 0;}
+  .uri-tester label{display:block;font-size:.82rem;color:#8b949e;font-weight:600;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em;}
+  .uri-tester input{width:100%;background:#111827;border:1px solid #1a2233;color:#c9d1d9;padding:11px 14px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:.78rem;margin-bottom:16px;transition:border-color .2s;}
+  .uri-tester input:focus{outline:none;border-color:#58a6ff;}
+  .uri-btn{background:#238636;color:#fff;border:none;padding:10px 22px;border-radius:8px;cursor:pointer;font-family:'Outfit',sans-serif;font-weight:600;font-size:.88rem;transition:all .2s;}
+  .uri-btn:hover{background:#2ea043;}
+  .uri-results{margin-top:16px;}
+  .uri-row{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#111827;border:1px solid #1a2233;border-radius:8px;margin-bottom:6px;font-size:.8rem;transition:all .25s;}
+  .uri-row .verdict{flex-shrink:0;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;}
+  .uri-row .verdict.pass{background:#0d2818;color:#56d364;border:1px solid #238636;}
+  .uri-row .verdict.fail{background:#2a0a0a;color:#f85149;border:1px solid #f85149;}
+  .uri-row .uri-text{flex:1;font-family:'JetBrains Mono',monospace;font-size:.72rem;word-break:break-all;color:#c9d1d9;}
+  .uri-row .uri-reason{font-size:.72rem;color:#8b949e;flex-shrink:0;max-width:180px;text-align:right;}
+  .uri-row.highlight{border-color:#f85149;background:#1a0808;}
+
+  /* CSRF ATTACK FLOW DIAGRAM */
+  .csrf-diagram{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:20px 0;overflow-x:auto;}
+  .csrf-lanes{display:grid;grid-template-columns:120px 1fr 1fr 1fr;gap:0;min-width:620px;}
+  .csrf-lane-header{padding:10px;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:#8b949e;text-align:center;border-bottom:2px solid #1a2233;background:#111827;}
+  .csrf-lane-header.attacker{color:#f85149;}
+  .csrf-lane-header.victim{color:#d29922;}
+  .csrf-lane-header.server{color:#58a6ff;}
+  .csrf-step{padding:8px 10px;border-bottom:1px solid #151b2744;font-size:.76rem;display:flex;align-items:center;min-height:44px;}
+  .csrf-step .step-idx{background:#21262d;color:#8b949e;width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:700;margin-right:6px;flex-shrink:0;}
+  .csrf-step.danger{color:#f85149;}
+  .csrf-step.warn{color:#d29922;}
+  .csrf-step.info{color:#79c0ff;}
+  .csrf-step.empty{color:#30363d;font-style:italic;}
+  .csrf-tabs{display:flex;gap:0;margin-bottom:0;border-bottom:1px solid #1a2233;}
+  .csrf-tab{padding:10px 18px;cursor:pointer;font-size:.82rem;font-weight:600;color:#8b949e;border-bottom:2px solid transparent;transition:all .2s;}
+  .csrf-tab:hover{color:#c9d1d9;}
+  .csrf-tab.active{color:#f85149;border-bottom-color:#f85149;}
+
+  /* DISCOVERY ENDPOINT EXPLORER */
+  .disco-box{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;overflow:hidden;margin:20px 0;}
+  .disco-header{padding:16px 20px;background:#111827;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1a2233;}
+  .disco-header code{background:transparent;color:#56d364;font-size:.82rem;}
+  .disco-body{padding:20px;font-family:'JetBrains Mono',monospace;font-size:.76rem;line-height:1.8;}
+  .disco-body .dk{color:#ff7b72;}
+  .disco-body .ds{color:#a5d6ff;}
+  .disco-body .anno{color:#6e7681;font-family:'Outfit',sans-serif;font-size:.72rem;font-style:italic;cursor:pointer;border-bottom:1px dashed #6e7681;}
+  .disco-body .anno:hover{color:#c9d1d9;}
+  .disco-tip{display:none;background:#1a1200;border:1px solid #d2992244;padding:10px 14px;border-radius:6px;margin:6px 0 6px 20px;font-family:'Outfit',sans-serif;font-size:.78rem;color:#d29922;line-height:1.5;}
+  .disco-tip.show{display:block;}
+
+  /* PRIORITY MATRIX */
+  .matrix{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#1a2233;border-radius:12px;overflow:hidden;margin:20px 0;}
+  .matrix-cell{padding:18px 20px;background:#0a0e16;}
+  .matrix-cell h4{font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;}
+  .matrix-cell.p0 h4{color:#f85149;}
+  .matrix-cell.p1 h4{color:#d29922;}
+  .matrix-cell.p2 h4{color:#58a6ff;}
+  .matrix-cell.p3 h4{color:#8b949e;}
+  .matrix-cell ul{list-style:none;padding:0;}
+  .matrix-cell li{font-size:.82rem;padding:3px 0;color:#c4cdd8;}
+  .matrix-cell li::before{content:'›';margin-right:8px;color:#30363d;}
+
+  /* MCQ */
+  .mcq{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:30px 0;}
+  .mcq .q{font-weight:600;color:#e6edf3;margin-bottom:14px;font-size:.95rem;}
+  .mcq-opt{display:block;width:100%;text-align:left;background:#111827;border:1px solid #1a2233;color:#c9d1d9;padding:11px 16px;border-radius:8px;margin-bottom:7px;cursor:pointer;font-family:'Outfit',sans-serif;font-size:.86rem;transition:all .2s;}
+  .mcq-opt:hover{border-color:#30363d;background:#161b22;}
+  .mcq-opt.correct{background:#0d2818;border-color:#238636;color:#56d364;}
+  .mcq-opt.wrong{background:#2a0a0a;border-color:#f85149;color:#f85149;}
+  .mcq-exp{display:none;margin-top:12px;font-size:.83rem;color:#8b949e;padding:12px;background:#111827;border-radius:8px;line-height:1.6;}
+  .mcq-exp.show{display:block;}
+
+  .scroll-cta{text-align:center;margin:60px 0 20px;}
+  .scroll-cta a{display:inline-flex;align-items:center;gap:8px;background:#238636;color:#fff;padding:14px 32px;border-radius:10px;font-weight:600;font-size:1rem;transition:all .2s;text-decoration:none;}
+  .scroll-cta a:hover{background:#2ea043;transform:translateY(-2px);box-shadow:0 4px 20px #23863644;}
+
+  @media(max-width:700px){
+    .matrix{grid-template-columns:1fr;}
+    .csrf-lanes{min-width:520px;}
+  }
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<nav class="nav">
+  <a href="page2.html">← Prev</a>
+  <span style="color:#e6edf3;font-weight:600;">3 / 8</span>
+  <a href="page4.html">Next →</a>
+</nav>
+
+<div class="container">
+  <h1>Core Concepts B</h1>
+  <p class="page-sub">Redirect URI validation, the state parameter &amp; CSRF, discovery endpoints, and the pentester's priority matrix</p>
+
+  <!-- ===== REDIRECT URI ===== -->
+  <h2>Redirect URI: The Most Exploited Parameter</h2>
+
+  <p>The <code>redirect_uri</code> controls where the authorization server sends the user (and the authorization code) after consent. If an attacker can tamper with it, the code goes to <em>their</em> server. Three major 2024 CVEs stem from sloppy redirect URI validation.</p>
+
+  <h3>RFC 9700 Rule: Exact String Matching</h3>
+  <p>The authorization server must compare the <code>redirect_uri</code> in the request against the pre-registered URI using byte-for-byte string comparison. No regex. No wildcards. No partial matching. Here's why:</p>
+
+  <div class="callout danger">
+    <strong>CVE-2024-52289 (Authentik):</strong> Used <em>regex</em> to validate URIs. The configured pattern <code>https://app.example.com/callback</code> treated the dot as "any character," so <code>https://app0example.com/callback</code> passed validation. Account takeover with zero user interaction if the victim was already authenticated.
+  </div>
+
+  <div class="callout danger">
+    <strong>CVE-2024-1132 (Keycloak):</strong> Supported wildcard redirect URIs like <code>https://*.example.com/*</code>. Attackers exploited abandoned subdomains, encoded characters, and open redirect chains to redirect authorization codes to attacker-controlled hosts.
+  </div>
+
+  <h3>Interactive: Redirect URI Validator</h3>
+  <p>Enter a registered URI below, then test attack variants against it. The simulator applies RFC 9700 exact-match rules and flags common bypass patterns.</p>
+
+  <div class="uri-tester">
+    <label>Registered redirect_uri</label>
+    <input type="text" id="registeredUri" value="https://app.example.com/oauth/callback" placeholder="https://app.example.com/oauth/callback">
+    <button class="uri-btn" onclick="runUriTests()">Run Bypass Tests</button>
+    <div class="uri-results" id="uriResults"></div>
+  </div>
+
+  <!-- ===== BYPASS TECHNIQUES ===== -->
+  <h3>Five Bypass Families</h3>
+
+  <p>When testing redirect URI validation, pentesters systematically try each technique family. Here's the taxonomy from real-world engagements and 2024–2025 disclosures:</p>
+
+  <pre><span style="color:#ff7b72;">1. Path Traversal</span>
+  /oauth/callback/../../../admin
+  /oauth/callback/../../@attacker.com
+
+<span style="color:#d2a8ff;">2. Subdomain Confusion</span>
+  app.example.com<span style="color:#f85149;">.attacker.com</span>    ← appended domain
+  app<span style="color:#f85149;">0</span>example.com                ← regex dot bypass (CVE-2024-52289)
+  <span style="color:#f85149;">old</span>.example.com                ← abandoned subdomain (CVE-2024-1132)
+
+<span style="color:#79c0ff;">3. Parameter Injection</span>
+  /callback<span style="color:#f85149;">?redirectUrl=https://evil.com</span>
+  /callback<span style="color:#f85149;">#https://evil.com</span>
+  /callback<span style="color:#f85149;">@attacker.com</span>
+
+<span style="color:#e3b341;">4. Protocol Confusion</span>
+  <span style="color:#f85149;">javascript:</span>alert(document.cookie)//https://app.example.com
+  <span style="color:#f85149;">data:</span>text/html,&lt;script&gt;…&lt;/script&gt;//https://app.example.com
+
+<span style="color:#56d364;">5. CRLF / Encoding</span>
+  /callback<span style="color:#f85149;">%0d%0aLocation:%20https://evil.com</span>
+  https://evil.com<span style="color:#f85149;">\@</span>www.tumblr.com  ← Tumblr Nov 2024</pre>
+
+  <!-- ===== STATE PARAMETER ===== -->
+  <h2>State Parameter: Your CSRF Shield</h2>
+
+  <p>The <code>state</code> parameter binds the authorization request to the user's session. Without it, an attacker can force a victim to complete <em>the attacker's</em> OAuth flow — linking the victim's account to the attacker's identity, or logging the victim into the attacker's account.</p>
+
+  <div class="callout warn">
+    <strong>~36% of tested applications</strong> had missing or broken state validation as of a 2022 study. The number is shrinking, but state bugs remain a reliable finding on pentests.
+  </div>
+
+  <h3>Three requirements for secure state</h3>
+  <p><strong style="color:#e6edf3;">1. Cryptographically random</strong> — at least 128 bits of entropy. <code>secrets.token_urlsafe(32)</code> in Python, <code>crypto.randomUUID()</code> in JS. Never use sequential IDs or timestamps.</p>
+  <p><strong style="color:#e6edf3;">2. Session-bound</strong> — stored server-side (or in an HTTP-only cookie) and compared on callback. The state in the callback URL must match the state stored for <em>this user's session</em>.</p>
+  <p><strong style="color:#e6edf3;">3. Single-use</strong> — consumed immediately after validation. Prevents replay.</p>
+
+  <h3>CSRF Attack Scenarios</h3>
+  <p>Select an attack to see how missing state validation is exploited:</p>
+
+  <div class="csrf-diagram">
+    <div class="csrf-tabs">
+      <div class="csrf-tab active" onclick="switchCsrf(0)">Forced Profile Linking</div>
+      <div class="csrf-tab" onclick="switchCsrf(1)">Login CSRF</div>
+      <div class="csrf-tab" onclick="switchCsrf(2)">Code Injection</div>
+    </div>
+
+    <!-- Attack 0: Forced Linking -->
+    <div class="csrf-panel" id="csrf0" style="display:block;">
+      <div class="csrf-lanes" style="margin-top:12px;">
+        <div class="csrf-lane-header">Step</div>
+        <div class="csrf-lane-header attacker">Attacker</div>
+        <div class="csrf-lane-header victim">Victim</div>
+        <div class="csrf-lane-header server">Server</div>
+
+        <div class="csrf-step"><span class="step-idx">1</span></div>
+        <div class="csrf-step danger">Starts "Link Facebook" flow on target site</div>
+        <div class="csrf-step empty">—</div>
+        <div class="csrf-step info">Issues auth code for attacker's Facebook</div>
+
+        <div class="csrf-step"><span class="step-idx">2</span></div>
+        <div class="csrf-step danger">Captures code, stops the flow</div>
+        <div class="csrf-step empty">—</div>
+        <div class="csrf-step empty">—</div>
+
+        <div class="csrf-step"><span class="step-idx">3</span></div>
+        <div class="csrf-step danger">Crafts link:<br><code style="font-size:.65rem;">/callback?code=ATTACKER_CODE</code></div>
+        <div class="csrf-step warn">Clicks link (hidden &lt;img&gt;, email, etc.)</div>
+        <div class="csrf-step empty">—</div>
+
+        <div class="csrf-step"><span class="step-idx">4</span></div>
+        <div class="csrf-step empty">—</div>
+        <div class="csrf-step empty">—</div>
+        <div class="csrf-step info">Links <strong>victim's account</strong> to <strong>attacker's Facebook</strong> (no state check)</div>
+
+        <div class="csrf-step"><span class="step-idx">5</span></div>
+        <div class="csrf-step danger">Logs in with Facebook → full access to victim's account</div>
+        <div class="csrf-step warn">Unaware — account hijacked</div>
+        <div class="csrf-step empty">—</div>
+      </div>
+    </div>
+
+    <!-- Attack 1: Login CSRF -->
+    <div class="csrf-panel" id="csrf1" style="display:none;">
+      <div class="csrf-lanes" style="margin-top:12px;">
+        <div class="csrf-lane-header">Step</div>
+        <div class="csrf-lane-header attacker">Attacker</div>
+        <div class="csrf-lane-header victim">Victim</div>
+        <div class="csrf-lane-header server">Server</div>
+
+        <div class="csrf-step"><span class="step-idx">1</span></div>
+        <div class="csrf-step danger">Pre-creates OAuth auth for attacker's Google account on shopping site</div>
+        <div class="csrf-step empty">—</div>
+        <div class="csrf-step info">Issues auth code</div>
+
+        <div class="csrf-step"><span class="step-idx">2</span></div>
+        <div class="csrf-step danger">Sends victim link with attacker's code</div>
+        <div class="csrf-step warn">Clicks link</div>
+        <div class="csrf-step info">Logs victim into <strong>attacker's</strong> account (no state validation)</div>
+
+        <div class="csrf-step"><span class="step-idx">3</span></div>
+        <div class="csrf-step empty">—</div>
+        <div class="csrf-step warn">Adds credit card, address, makes purchases — thinks it's their account</div>
+        <div class="csrf-step empty">—</div>
+
+        <div class="csrf-step"><span class="step-idx">4</span></div>
+        <div class="csrf-step danger">Logs in later → has victim's payment info, address, order history</div>
+        <div class="csrf-step warn">All data stolen</div>
+        <div class="csrf-step empty">—</div>
+      </div>
+    </div>
+
+    <!-- Attack 2: Code Injection -->
+    <div class="csrf-panel" id="csrf2" style="display:none;">
+      <div class="csrf-lanes" style="margin-top:12px;">
+        <div class="csrf-lane-header">Step</div>
+        <div class="csrf-lane-header attacker">Attacker</div>
+        <div class="csrf-lane-header victim">Victim</div>
+        <div class="csrf-lane-header server">Server</div>
+
+        <div class="csrf-step"><span class="step-idx">1</span></div>
+        <div class="csrf-step danger">Initiates OAuth, gets auth code, saves it</div>
+        <div class="csrf-step empty">—</div>
+        <div class="csrf-step info">Issues code</div>
+
+        <div class="csrf-step"><span class="step-idx">2</span></div>
+        <div class="csrf-step danger">Injects via hidden image:<br><code style="font-size:.65rem;">&lt;img src="/cb?code=ATTACKER_CODE"&gt;</code></div>
+        <div class="csrf-step warn">Browser fires request with victim's session cookie</div>
+        <div class="csrf-step empty">—</div>
+
+        <div class="csrf-step"><span class="step-idx">3</span></div>
+        <div class="csrf-step empty">—</div>
+        <div class="csrf-step empty">—</div>
+        <div class="csrf-step info">Exchanges <strong>attacker's code</strong> under <strong>victim's session</strong></div>
+
+        <div class="csrf-step"><span class="step-idx">4</span></div>
+        <div class="csrf-step danger">Victim's uploads, documents, actions now visible to attacker</div>
+        <div class="csrf-step warn">Session fixation — working in attacker's context</div>
+        <div class="csrf-step empty">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== DISCOVERY ENDPOINTS ===== -->
+  <h2>Discovery Endpoints: Your Recon Starting Point</h2>
+
+  <p>Every OIDC-compliant server exposes a <code>.well-known/openid-configuration</code> endpoint. This is the first thing to fetch on any OAuth pentest — it maps the entire attack surface in one request.</p>
+
+  <div class="disco-box">
+    <div class="disco-header">
+      <code>GET /.well-known/openid-configuration</code>
+      <span style="font-size:.75rem;color:#8b949e;">click annotations for tips</span>
+    </div>
+    <div class="disco-body">
+{<br>
+&nbsp;&nbsp;<span class="dk">"issuer"</span>: <span class="ds">"https://auth.example.com"</span>,<br>
+&nbsp;&nbsp;<span class="dk">"authorization_endpoint"</span>: <span class="ds">"https://auth.example.com/authorize"</span>,<br>
+&nbsp;&nbsp;<span class="dk">"token_endpoint"</span>: <span class="ds">"https://auth.example.com/token"</span>,<br>
+&nbsp;&nbsp;<span class="dk">"userinfo_endpoint"</span>: <span class="ds">"https://auth.example.com/userinfo"</span>,
+  <span class="anno" onclick="toggleTip('tip1')">⚠ test scope enforcement here</span>
+  <div class="disco-tip" id="tip1">Send a bearer token with <code>profile</code> scope and try adding <code>?scope=admin</code> to the request. If extra data appears, scope validation is broken (Doyensec Jan 2025 finding).</div>
+&nbsp;&nbsp;<span class="dk">"jwks_uri"</span>: <span class="ds">"https://auth.example.com/.well-known/jwks.json"</span>,
+  <span class="anno" onclick="toggleTip('tip2')">⚠ fetch and inspect key details</span>
+  <div class="disco-tip" id="tip2">Download the JWKS. Check for weak key sizes (RSA < 2048 bits), symmetric keys exposed publicly, or deprecated algorithms. Try <code>alg: "none"</code> attacks against the token endpoint.</div>
+&nbsp;&nbsp;<span class="dk">"response_types_supported"</span>: [<span class="ds">"code"</span>, <span class="ds">"code token"</span>],
+  <span class="anno" onclick="toggleTip('tip3')">⚠ "token" alone = implicit grant</span>
+  <div class="disco-tip" id="tip3">If <code>"token"</code> appears as a standalone response type, the server still supports the deprecated Implicit Grant. Flag this as a finding — it's prohibited under RFC 9700.</div>
+&nbsp;&nbsp;<span class="dk">"grant_types_supported"</span>: [<span class="ds">"authorization_code"</span>, <span class="ds">"refresh_token"</span>],<br>
+&nbsp;&nbsp;<span class="dk">"code_challenge_methods_supported"</span>: [<span class="ds">"plain"</span>, <span class="ds">"S256"</span>]
+  <span class="anno" onclick="toggleTip('tip4')">⚠ "plain" = PKCE downgrade risk</span>
+  <div class="disco-tip" id="tip4">If <code>"plain"</code> is listed, the server accepts unprotected PKCE challenges. An attacker who intercepts the authorization request already has the verifier. Flag and test for downgrade from S256 → plain.</div>
+}
+    </div>
+  </div>
+
+  <p>Other key endpoints to probe: <code>/introspect</code> (RFC 7662 — validates tokens, reveals metadata), <code>/revoke</code> (RFC 7009 — test if revocation actually works), and <code>/device/code</code> (if device flow is enabled, test for abuse).</p>
+
+  <!-- ===== PRIORITY MATRIX ===== -->
+  <h2>Pentester's Priority Matrix</h2>
+  <p>Not every test has equal ROI. This matrix ranks OAuth test cases by risk × complexity — start top-left and work down.</p>
+
+  <div class="matrix">
+    <div class="matrix-cell p0">
+      <h4>P0 — High Risk, Low Complexity (Test First)</h4>
+      <ul>
+        <li>PKCE bypass: omit <code>code_challenge</code></li>
+        <li>State parameter: omit or reuse</li>
+        <li>Redirect URI: exact match enforcement</li>
+        <li>Token expiration: are expired tokens rejected?</li>
+      </ul>
+    </div>
+    <div class="matrix-cell p1">
+      <h4>P1 — High Risk, Medium Complexity</h4>
+      <ul>
+        <li>PKCE downgrade: S256 → plain</li>
+        <li>State entropy: is it predictable?</li>
+        <li>Auth code reuse: single-use enforced?</li>
+        <li>Client secret in source/logs</li>
+      </ul>
+    </div>
+    <div class="matrix-cell p2">
+      <h4>P2 — Medium Risk, Low Complexity</h4>
+      <ul>
+        <li>Scope validation on resource server</li>
+        <li>Token lifetime (access ≤ 1hr?)</li>
+        <li>Refresh token rotation</li>
+        <li>Logout → token revocation</li>
+      </ul>
+    </div>
+    <div class="matrix-cell p3">
+      <h4>P3 — Lower Risk, High Complexity</h4>
+      <ul>
+        <li>DPoP / mTLS token binding</li>
+        <li>Custom claim validation</li>
+        <li>Cross-tenant isolation</li>
+        <li>Consent screen clickjacking</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ===== KNOWLEDGE CHECKS ===== -->
+  <h2>Knowledge Check</h2>
+
+  <div class="mcq" id="mcq1">
+    <div class="q">1. An authorization server's registered redirect URI is <code>https://app.example.com/callback</code>. Which of these would a regex-based validator incorrectly accept?</div>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq1')"><code>https://app.example.com/callback</code> — exact match</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'correct','mcq1')"><code>https://app0example.com/callback</code> — dot matches any char</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq1')"><code>https://evil.com/callback</code> — completely different domain</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq1')"><code>http://app.example.com/callback</code> — wrong scheme</button>
+    <div class="mcq-exp" id="mcq1-exp">In regex, the unescaped dot (<code>.</code>) matches <strong>any single character</strong>. So <code>app.example.com</code> as a regex pattern matches <code>app0example.com</code>, <code>appXexample.com</code>, <code>app_example.com</code>, etc. This is exactly CVE-2024-52289 — Authentik used regex matching instead of exact string comparison. The fix: use <code>==</code>, not <code>re.match()</code>.</div>
+  </div>
+
+  <div class="mcq" id="mcq2">
+    <div class="q">2. An attacker initiates "Link Facebook" on a target site, captures the authorization code, and sends the victim a link to <code>/callback?code=ATTACKER_CODE</code>. What prevents this attack?</div>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq2')">HTTPS encryption — the code can't be intercepted</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq2')">The authorization code expires in 60 seconds</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'correct','mcq2')">The <code>state</code> parameter — it must match the victim's session</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq2')">PKCE — the code can't be exchanged without the verifier</button>
+    <div class="mcq-exp" id="mcq2-exp">This is a <strong>CSRF (forced profile linking) attack</strong>. The <code>state</code> parameter prevents it because the server checks that the state in the callback matches the state stored in the user's session. The attacker's code comes with no valid state for the victim's session, so the request is rejected. PKCE protects against <em>code interception</em>, not CSRF. Code expiry doesn't help if the attacker acts quickly.</div>
+  </div>
+
+  <div class="mcq" id="mcq3">
+    <div class="q">3. You fetch <code>/.well-known/openid-configuration</code> and see <code>"code_challenge_methods_supported": ["plain", "S256"]</code> and <code>"response_types_supported": ["code", "token"]</code>. How many findings should you flag?</div>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq3')">Zero — this is standard configuration</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq3')">One — the <code>plain</code> method</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'correct','mcq3')">Two — <code>plain</code> PKCE method + implicit grant (<code>token</code> response type)</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq3')">Three — also flag <code>S256</code> as insufficient</button>
+    <div class="mcq-exp" id="mcq3-exp"><strong>Two findings:</strong> (1) <code>"plain"</code> in code_challenge_methods lets attackers downgrade PKCE, rendering it useless — RFC 9700 mandates <code>S256</code>. (2) <code>"token"</code> as a standalone response type means the Implicit Grant is enabled, which is <strong>prohibited</strong> in OAuth 2.1 / RFC 9700. Both should appear in your pentest report.</div>
+  </div>
+
+  <div class="scroll-cta">
+    <a href="page4.html">Continue to Request/Response Patterns →</a>
+  </div>
+</div>
+
+<script>
+// Shared helpers
+function showModal(id){document.getElementById(id).style.display='flex';}
+function closeModal(id){document.getElementById(id).style.display='none';}
+
+// ===== Redirect URI Tester =====
+function runUriTests(){
+  const registered = document.getElementById('registeredUri').value.trim();
+  if(!registered){return;}
+  const container = document.getElementById('uriResults');
+
+  let parsed;
+  try{ parsed = new URL(registered); }catch(e){
+    container.innerHTML='<div class="uri-row highlight"><span class="verdict fail">!</span><span class="uri-text">Invalid registered URI</span></div>';
+    return;
+  }
+
+  const host = parsed.hostname;
+  const path = parsed.pathname;
+  // Build regex-char variant: replace first dot in hostname with '0'
+  const regexBypass = registered.replace(host, host.replace('.','0'));
+  // subdomain append
+  const subAppend = registered.replace(host, host + '.attacker.com');
+  // trailing slash
+  const trailingSlash = registered.endsWith('/') ? registered.slice(0,-1) : registered + '/';
+  // query injection
+  const queryInject = registered + '?redirect=https://evil.com';
+  // path traversal
+  const pathTraversal = registered.replace(path, path + '/../../../admin');
+  // fragment
+  const fragmentAttack = registered + '#https://evil.com';
+  // protocol confusion
+  const protoAttack = 'javascript:alert(1)//' + registered;
+  // CRLF
+  const crlfAttack = registered + '%0d%0aLocation:%20https://evil.com';
+
+  const tests = [
+    { uri: registered, shouldPass: true, reason: 'Exact match' },
+    { uri: trailingSlash, shouldPass: false, reason: 'Trailing slash variation' },
+    { uri: regexBypass, shouldPass: false, reason: 'Regex dot bypass (CVE-2024-52289)' },
+    { uri: subAppend, shouldPass: false, reason: 'Subdomain append attack' },
+    { uri: queryInject, shouldPass: false, reason: 'Query parameter injection' },
+    { uri: pathTraversal, shouldPass: false, reason: 'Path traversal' },
+    { uri: fragmentAttack, shouldPass: false, reason: 'Fragment injection' },
+    { uri: protoAttack, shouldPass: false, reason: 'Protocol confusion' },
+    { uri: crlfAttack, shouldPass: false, reason: 'CRLF injection' },
+  ];
+
+  let html = '';
+  tests.forEach(t => {
+    // Exact string match per RFC 9700
+    const matches = (t.uri === registered);
+    const pass = matches === t.shouldPass;
+    const cls = pass ? '' : ' highlight';
+    const icon = matches ? 'pass' : 'fail';
+    const iconChar = matches ? '✓' : '✗';
+    html += `<div class="uri-row${cls}">
+      <span class="verdict ${icon}">${iconChar}</span>
+      <span class="uri-text">${escapeHtml(t.uri)}</span>
+      <span class="uri-reason">${t.reason}</span>
+    </div>`;
+  });
+
+  html += `<p style="font-size:.78rem;color:#8b949e;margin-top:12px;">RFC 9700 exact-match validation: only the first row passes. A vulnerable server using regex or prefix matching might accept the <span style="color:#f85149;">red-highlighted</span> rows.</p>`;
+  container.innerHTML = html;
+}
+
+function escapeHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ===== CSRF Tab Switcher =====
+function switchCsrf(idx){
+  document.querySelectorAll('.csrf-tab').forEach((t,i)=>t.classList.toggle('active',i===idx));
+  document.querySelectorAll('.csrf-panel').forEach((p,i)=>p.style.display=i===idx?'block':'none');
+}
+
+// ===== Discovery annotation tips =====
+function toggleTip(id){
+  document.getElementById(id).classList.toggle('show');
+}
+
+// ===== MCQ =====
+function checkMCQ(btn, result, id){
+  const container = document.getElementById(id);
+  if(container.dataset.answered) return;
+  container.dataset.answered = 'true';
+  btn.classList.add(result);
+  if(result === 'wrong'){
+    container.querySelectorAll('.mcq-opt').forEach(o=>{
+      if(o.getAttribute('onclick').includes("'correct'")) o.classList.add('correct');
+    });
+  }
+  document.getElementById(id+'-exp').classList.add('show');
+}
+</script>
+</body>
+</html>

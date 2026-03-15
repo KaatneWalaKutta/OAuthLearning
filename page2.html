@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OAuth 2.0 Security Deep Dive — Page 2: Core Concepts A</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Outfit',sans-serif;background:#06080d;color:#c4cdd8;line-height:1.7;overflow-x:hidden;}
+  ::selection{background:#238636;color:#fff;}
+  code,pre,.mono{font-family:'JetBrains Mono',monospace;}
+  a{color:#58a6ff;text-decoration:none;}
+  a:hover{text-decoration:underline;}
+  .nav{position:fixed;top:0;left:0;right:0;background:rgba(6,8,13,.92);backdrop-filter:blur(12px);border-bottom:1px solid #151b27;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;z-index:100;font-size:.88rem;}
+  .nav a{color:#8b949e;padding:4px 12px;border-radius:6px;transition:all .2s;}
+  .nav a:hover{color:#c9d1d9;background:#151b27;text-decoration:none;}
+  .progress{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,#238636,#2ea043,#56d364);width:25%;z-index:200;box-shadow:0 0 12px #23863688;}
+  .container{max-width:860px;margin:0 auto;padding:80px 24px 80px;}
+  h1{font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;color:#e6edf3;margin-bottom:8px;letter-spacing:-.02em;}
+  .page-sub{color:#8b949e;font-size:1rem;margin-bottom:40px;font-weight:300;}
+  h2{font-size:1.5rem;font-weight:700;color:#e6edf3;margin:52px 0 16px;padding-top:16px;border-top:1px solid #1a2233;}
+  h3{font-size:1.1rem;font-weight:600;color:#c9d1d9;margin:24px 0 10px;}
+  p{margin-bottom:14px;}
+  pre{background:#0d1117;border:1px solid #1a2233;padding:14px;border-radius:8px;overflow-x:auto;font-size:.78rem;line-height:1.6;margin:14px 0;}
+  code{background:#161b22;padding:2px 6px;border-radius:4px;font-size:.85em;}
+  .callout{background:#0d1a2e;border-left:3px solid #58a6ff;padding:14px 18px;border-radius:0 8px 8px 0;margin:18px 0;font-size:.9rem;}
+  .callout.warn{background:#1a1200;border-left-color:#d29922;}
+  .callout.danger{background:#2a0a0a;border-left-color:#f85149;}
+  .callout strong{color:#e6edf3;}
+
+  /* GRANT CARDS */
+  .grant-grid{display:grid;gap:2px;background:#1a2233;border-radius:12px;overflow:hidden;margin:20px 0;}
+  .grant-card{background:#0a0e16;padding:20px;cursor:pointer;transition:all .25s;position:relative;}
+  .grant-card:hover{background:#111827;}
+  .grant-card.expanded{background:#0d1a2e;}
+  .gc-head{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .gc-name{font-weight:700;color:#e6edf3;font-size:.95rem;}
+  .gc-use{font-size:.82rem;color:#8b949e;margin-top:3px;}
+  .gc-badge{font-size:.65rem;font-weight:700;padding:3px 10px;border-radius:50px;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap;}
+  .badge-secure{background:#0d2818;color:#56d364;border:1px solid #238636;}
+  .badge-rec{background:#1a2200;color:#d29922;border:1px solid #d29922;}
+  .badge-dep{background:#2a0a0a;color:#f85149;border:1px solid #f85149;}
+  .badge-niche{background:#0d1a2e;color:#58a6ff;border:1px solid #58a6ff;}
+  .gc-right{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .gc-toggle{color:#8b949e;font-size:1.2rem;transition:transform .2s;}
+  .grant-card.expanded .gc-toggle{transform:rotate(45deg);}
+  .gc-detail{display:none;margin-top:14px;font-size:.85rem;line-height:1.7;}
+  .grant-card.expanded .gc-detail{display:block;}
+  .gc-detail pre{font-size:.72rem;}
+
+  /* COMPARISON TABLE */
+  .cmp-table{width:100%;border-collapse:collapse;margin:20px 0;font-size:.82rem;}
+  .cmp-table th{background:#111827;color:#8b949e;text-transform:uppercase;font-size:.7rem;letter-spacing:.1em;padding:10px 14px;text-align:left;border-bottom:2px solid #1a2233;}
+  .cmp-table td{padding:10px 14px;border-bottom:1px solid #151b2788;color:#c4cdd8;}
+  .cmp-table tr:hover td{background:#0d111a;}
+  .yes{color:#56d364;font-weight:600;}
+  .no{color:#f85149;font-weight:600;}
+  .opt{color:#d29922;}
+
+  /* TOKEN TABS */
+  .token-box{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;overflow:hidden;margin:20px 0;}
+  .token-tabs{display:flex;border-bottom:1px solid #1a2233;}
+  .token-tab{flex:1;padding:12px;text-align:center;cursor:pointer;font-size:.85rem;font-weight:600;color:#8b949e;transition:all .2s;border-bottom:2px solid transparent;}
+  .token-tab:hover{color:#c9d1d9;background:#111827;}
+  .token-tab.active{color:#58a6ff;border-bottom-color:#58a6ff;background:#0d111a;}
+  .token-panel{display:none;padding:20px 24px;}
+  .token-panel.active{display:block;}
+  .jwt-parts{display:flex;flex-direction:column;gap:3px;margin:12px 0;}
+  .jwt-part{padding:12px 16px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:.72rem;word-break:break-all;cursor:pointer;transition:all .2s;}
+  .jwt-part:hover{filter:brightness(1.3);}
+  .jwt-part .plabel{font-family:'Outfit',sans-serif;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px;display:block;}
+  .jwt-header{background:#1a0a2e;color:#d2a8ff;}
+  .jwt-payload{background:#0d1a2e;color:#79c0ff;}
+  .jwt-sig{background:#1a1a00;color:#e3b341;}
+  .decoded-box{background:#0d1117;border:1px solid #1a2233;border-radius:8px;padding:14px;font-size:.76rem;font-family:'JetBrains Mono',monospace;margin-top:10px;line-height:1.7;display:none;}
+  .decoded-box.show{display:block;}
+  .dk{color:#ff7b72;}.ds{color:#a5d6ff;}.dn{color:#79c0ff;}.db{color:#56d364;}
+
+  /* PKCE INTERACTIVE */
+  .pkce-demo{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:20px 0;}
+  .pkce-step{display:flex;align-items:center;gap:12px;margin:12px 0;flex-wrap:wrap;}
+  .pkce-label{font-size:.8rem;color:#8b949e;font-weight:600;min-width:130px;flex-shrink:0;}
+  .pkce-val{background:#111827;border:1px solid #1a2233;padding:10px 14px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:.7rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c9d1d9;}
+  .pkce-arrow{color:#56d364;font-size:1rem;flex-shrink:0;}
+  .pkce-btn{background:#238636;color:#fff;border:none;padding:10px 22px;border-radius:8px;cursor:pointer;font-family:'Outfit',sans-serif;font-weight:600;font-size:.85rem;transition:all .2s;}
+  .pkce-btn:hover{background:#2ea043;}
+  .pkce-match{margin-top:14px;padding:12px;border-radius:8px;font-size:.85rem;font-weight:600;display:none;}
+  .pkce-match.pass{display:block;background:#0d2818;color:#56d364;border:1px solid #238636;}
+  .pkce-match.fail{display:block;background:#2a0a0a;color:#f85149;border:1px solid #f85149;}
+
+  /* MCQ */
+  .mcq{background:#0a0e16;border:1px solid #1a2233;border-radius:12px;padding:24px;margin:30px 0;}
+  .mcq .q{font-weight:600;color:#e6edf3;margin-bottom:14px;font-size:.93rem;}
+  .mcq-opt{display:block;width:100%;text-align:left;background:#111827;border:1px solid #1a2233;color:#c9d1d9;padding:11px 16px;border-radius:8px;margin-bottom:7px;cursor:pointer;font-family:'Outfit',sans-serif;font-size:.86rem;transition:all .2s;}
+  .mcq-opt:hover{border-color:#30363d;background:#161b22;}
+  .mcq-opt.correct{background:#0d2818;border-color:#238636;color:#56d364;cursor:default;}
+  .mcq-opt.wrong{background:#2a0a0a;border-color:#f85149;color:#f85149;cursor:default;}
+  .mcq-exp{display:none;margin-top:12px;font-size:.83rem;color:#8b949e;padding:12px;background:#111827;border-radius:8px;line-height:1.6;}
+  .mcq-exp.show{display:block;}
+
+  .scroll-cta{text-align:center;margin:60px 0 20px;}
+  .scroll-cta a{display:inline-flex;align-items:center;gap:8px;background:#238636;color:#fff;padding:14px 32px;border-radius:10px;font-weight:600;font-size:1rem;transition:all .2s;text-decoration:none;}
+  .scroll-cta a:hover{background:#2ea043;transform:translateY(-2px);box-shadow:0 4px 20px #23863644;}
+
+  @media(max-width:640px){
+    .pkce-step{flex-direction:column;align-items:stretch;}
+    .pkce-label{min-width:auto;}
+    .gc-head{flex-direction:column;align-items:flex-start;gap:8px;}
+    .gc-right{align-self:flex-end;}
+  }
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<nav class="nav">
+  <a href="page1.html">← Prev</a>
+  <span style="color:#e6edf3;font-weight:600;">2 / 8</span>
+  <a href="page3.html">Next →</a>
+</nav>
+
+<div class="container">
+  <h1>Core Concepts A</h1>
+  <p class="page-sub">Grant types, token anatomy, PKCE mechanics, and the OAuth 2.0 → 2.1 shift</p>
+
+  <!-- ===== GRANT TYPES ===== -->
+  <h2>The Six Grant Types</h2>
+  <p>Not all flows are created equal. Click each to expand the HTTP exchange, use-case, and security posture.</p>
+
+  <div class="grant-grid" id="grantGrid">
+
+    <div class="grant-card" onclick="toggleGrant(this)">
+      <div class="gc-head">
+        <div><span class="gc-name">1. Authorization Code</span><div class="gc-use">Server-side web apps with a backend</div></div>
+        <div class="gc-right"><span class="gc-badge badge-secure">Most Secure</span><span class="gc-toggle">+</span></div>
+      </div>
+      <div class="gc-detail">
+        <p>The gold standard. The authorization code is exchanged server-to-server, so the access token <strong style="color:#e6edf3;">never touches the browser</strong>.</p>
+        <pre>GET /authorize?response_type=code&amp;client_id=abc&amp;redirect_uri=…&amp;scope=read&amp;state=xyz
+↓ user authenticates + consents
+302 → /callback?code=AUTH_CODE&amp;state=xyz
+↓ back-channel
+POST /token  grant_type=authorization_code&amp;code=AUTH_CODE&amp;client_secret=SECRET
+→ { "access_token": "…", "refresh_token": "…" }</pre>
+        <p><span class="yes">Security:</span> Code is single-use, ~60s lifetime, useless without <code>client_secret</code>.</p>
+      </div>
+    </div>
+
+    <div class="grant-card" onclick="toggleGrant(this)">
+      <div class="gc-head">
+        <div><span class="gc-name">2. Authorization Code + PKCE</span><div class="gc-use">SPAs, mobile apps, public clients</div></div>
+        <div class="gc-right"><span class="gc-badge badge-rec">Recommended</span><span class="gc-toggle">+</span></div>
+      </div>
+      <div class="gc-detail">
+        <p>PKCE ("pixie") solves the public-client problem. The client generates a random <code>code_verifier</code>, hashes it into a <code>code_challenge</code>, then proves possession during token exchange.</p>
+        <pre>code_verifier  = random(128 bytes)
+code_challenge = base64url(SHA256(code_verifier))
+
+GET /authorize?…&amp;code_challenge=E9Mel…&amp;code_challenge_method=S256
+POST /token …&amp;code_verifier=dBjft…
+Server: SHA256(code_verifier) === stored challenge ✓</pre>
+        <p><span class="no">CVE alert:</span> CVE-2025-4144 (Cloudflare) &amp; CVE-2024-23647 (Authentik) let attackers skip PKCE entirely by omitting the <code>code_challenge</code>.</p>
+      </div>
+    </div>
+
+    <div class="grant-card" onclick="toggleGrant(this)">
+      <div class="gc-head">
+        <div><span class="gc-name">3. Implicit Grant</span><div class="gc-use">DEPRECATED — removed in OAuth 2.1</div></div>
+        <div class="gc-right"><span class="gc-badge badge-dep">Deprecated</span><span class="gc-toggle">+</span></div>
+      </div>
+      <div class="gc-detail">
+        <p>Token returned directly in the URL fragment. Created for SPAs that couldn't make back-channel requests — a constraint that no longer exists.</p>
+        <pre>302 → /callback#access_token=ya29…&amp;token_type=Bearer&amp;expires_in=3600</pre>
+        <p><span class="no">Why it's dead:</span> Token in browser history, server logs, Referer headers. No client auth. No refresh. Use PKCE instead.</p>
+      </div>
+    </div>
+
+    <div class="grant-card" onclick="toggleGrant(this)">
+      <div class="gc-head">
+        <div><span class="gc-name">4. Resource Owner Password (ROPC)</span><div class="gc-use">Legacy migration only</div></div>
+        <div class="gc-right"><span class="gc-badge badge-dep">Discouraged</span><span class="gc-toggle">+</span></div>
+      </div>
+      <div class="gc-detail">
+        <p>User gives their password <em>directly to the app</em> — defeating OAuth's entire purpose.</p>
+        <pre>POST /token  grant_type=password&amp;username=user@ex.com&amp;password=secret&amp;client_id=abc</pre>
+        <p>No consent screen, no MFA, app can steal credentials. Only acceptable for first-party apps during migration.</p>
+      </div>
+    </div>
+
+    <div class="grant-card" onclick="toggleGrant(this)">
+      <div class="gc-head">
+        <div><span class="gc-name">5. Client Credentials</span><div class="gc-use">Machine-to-machine (M2M)</div></div>
+        <div class="gc-right"><span class="gc-badge badge-niche">M2M</span><span class="gc-toggle">+</span></div>
+      </div>
+      <div class="gc-detail">
+        <p>No user involved. The application authenticates as itself — microservices, CI/CD, cron jobs.</p>
+        <pre>POST /token  grant_type=client_credentials&amp;client_id=abc&amp;client_secret=SECRET&amp;scope=api.read</pre>
+        <p>Guard the <code>client_secret</code> like a root password. Rotate on a schedule (≤ 90 days).</p>
+      </div>
+    </div>
+
+    <div class="grant-card" onclick="toggleGrant(this)">
+      <div class="gc-head">
+        <div><span class="gc-name">6. Device Authorization (Device Flow)</span><div class="gc-use">Smart TVs, IoT — now weaponized</div></div>
+        <div class="gc-right"><span class="gc-badge badge-dep">Weaponized</span><span class="gc-toggle">+</span></div>
+      </div>
+      <div class="gc-detail">
+        <p>Device displays a user-code + URL. User visits the URL on their phone, enters the code, authenticates. Device polls for the token.</p>
+        <pre>POST /device/code → { "user_code":"ABCD-1234", "verification_uri":"https://microsoft.com/devicelogin" }
+User visits URL → enters code → approves
+Device polls: POST /token  grant_type=urn:ietf:…:device_code&amp;device_code=…</pre>
+        <p><span class="no">2024-25 attack wave:</span> ShinyHunters (UNC6040) sent phishing emails disguising the user-code as an "OTP." Victims visit the <em>real</em> Microsoft page, enter the code, and unknowingly authorize the attacker's app. Bypasses all MFA — user already authenticated before the consent step.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== OAUTH 2.0 vs 2.1 ===== -->
+  <h2>OAuth 2.0 → 2.1: What Changed</h2>
+  <p>OAuth 2.1 (codified via RFC 9700, published January 2025) consolidates 13 years of security lessons into hard requirements.</p>
+
+  <table class="cmp-table">
+    <thead><tr><th>Control</th><th>OAuth 2.0</th><th>OAuth 2.1 / RFC 9700</th></tr></thead>
+    <tbody>
+      <tr><td>PKCE</td><td class="opt">Optional</td><td class="yes">REQUIRED for all public clients</td></tr>
+      <tr><td>Implicit Grant</td><td class="opt">Allowed</td><td class="no">REMOVED</td></tr>
+      <tr><td>ROPC Grant</td><td class="opt">Allowed</td><td class="no">Discouraged</td></tr>
+      <tr><td>Redirect URI match</td><td class="opt">Recommended</td><td class="yes">REQUIRED exact string</td></tr>
+      <tr><td>Refresh Token Rotation</td><td class="opt">Optional</td><td class="yes">RECOMMENDED</td></tr>
+      <tr><td>Sender-Constrained Tokens</td><td>—</td><td class="yes">RECOMMENDED (mTLS/DPoP)</td></tr>
+      <tr><td><code>plain</code> PKCE method</td><td class="opt">Allowed</td><td class="no">Discouraged (S256 only)</td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Pentester takeaway:</strong> If you're testing an OAuth 2.1 implementation, expect stricter defaults. But many servers <em>claim</em> 2.1 compliance while still accepting downgraded parameters — that's your attack surface.
+  </div>
+
+  <!-- ===== TOKEN ANATOMY ===== -->
+  <h2>Token Anatomy</h2>
+  <p>OAuth issues three token types. Click the tabs to inspect each one, then click the JWT segments to decode them.</p>
+
+  <div class="token-box">
+    <div class="token-tabs">
+      <div class="token-tab active" onclick="switchToken(0)">Access Token</div>
+      <div class="token-tab" onclick="switchToken(1)">Refresh Token</div>
+      <div class="token-tab" onclick="switchToken(2)">ID Token (OIDC)</div>
+    </div>
+
+    <!-- Access Token -->
+    <div class="token-panel active" id="tp0">
+      <p style="font-size:.88rem;margin-bottom:12px;"><strong style="color:#e6edf3;">Purpose:</strong> Proof of authorization. Short-lived (15 min–1 hr). Sent with every API request as <code>Authorization: Bearer …</code></p>
+      <p style="font-size:.82rem;color:#8b949e;margin-bottom:8px;">Click a segment to decode:</p>
+      <div class="jwt-parts">
+        <div class="jwt-part jwt-header" onclick="showDecode('at-header')">
+          <span class="plabel">Header</span>eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9
+        </div>
+        <div class="jwt-part jwt-payload" onclick="showDecode('at-payload')">
+          <span class="plabel">Payload (Claims)</span>eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZS5jb20iLCJzdWIiOiJ1c2VyMTIzIiwiYXVkIjoiYXBpLmV4YW1wbGUuY29tIiwiZXhwIjoxNzM1Njg5NjAwLCJzY29wZSI6InJlYWQgd3JpdGUiLCJjbGllbnRfaWQiOiJhYmMxMjMifQ
+        </div>
+        <div class="jwt-part jwt-sig" onclick="showDecode('at-sig')">
+          <span class="plabel">Signature</span>SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c
+        </div>
+      </div>
+      <div class="decoded-box" id="at-header">
+        { <span class="dk">"alg"</span>: <span class="ds">"RS256"</span>, <span class="dk">"typ"</span>: <span class="ds">"JWT"</span> }
+      </div>
+      <div class="decoded-box" id="at-payload">
+        {<br>
+        &nbsp;&nbsp;<span class="dk">"iss"</span>: <span class="ds">"https://auth.example.com"</span>,<br>
+        &nbsp;&nbsp;<span class="dk">"sub"</span>: <span class="ds">"user123"</span>,<br>
+        &nbsp;&nbsp;<span class="dk">"aud"</span>: <span class="ds">"api.example.com"</span>,<br>
+        &nbsp;&nbsp;<span class="dk">"exp"</span>: <span class="dn">1735689600</span>, <span style="color:#6e7681;">// ⚠ check this!</span><br>
+        &nbsp;&nbsp;<span class="dk">"scope"</span>: <span class="ds">"read write"</span>,<br>
+        &nbsp;&nbsp;<span class="dk">"client_id"</span>: <span class="ds">"abc123"</span><br>
+        }
+      </div>
+      <div class="decoded-box" id="at-sig">
+        HMAC-SHA256( base64url(header) + "." + base64url(payload), secret )<br><br>
+        <span style="color:#8b949e;">⚠ Pentest tip: Check if the server accepts <code>alg: "none"</code> — a classic JWT bypass.</span>
+      </div>
+    </div>
+
+    <!-- Refresh Token -->
+    <div class="token-panel" id="tp1">
+      <p style="font-size:.88rem;margin-bottom:12px;"><strong style="color:#e6edf3;">Purpose:</strong> Obtain new access tokens without re-authenticating. Long-lived (days–months). <strong style="color:#f85149;">More sensitive than access tokens.</strong></p>
+      <pre style="font-size:.76rem;">POST /token
+  grant_type=refresh_token&amp;
+  refresh_token=tGzv3JOkF0XG5Qx2TlKWIA&amp;
+  client_id=abc123&amp;client_secret=secret
+
+→ { "access_token": "NEW_TOKEN", "refresh_token": "NEW_REFRESH" }
+   ↑ Old refresh token IMMEDIATELY invalidated (rotation)</pre>
+      <div class="callout warn" style="margin-top:12px;">
+        <strong>Token rotation</strong> is a critical defense: if an attacker steals a refresh token and the legitimate client also uses it, the server detects the reuse and revokes the entire token family.
+      </div>
+    </div>
+
+    <!-- ID Token -->
+    <div class="token-panel" id="tp2">
+      <p style="font-size:.88rem;margin-bottom:12px;"><strong style="color:#e6edf3;">Purpose:</strong> Proof of <em>identity</em> (OIDC only). Always a JWT. Contains user profile claims.</p>
+      <div class="jwt-parts">
+        <div class="jwt-part jwt-payload" onclick="showDecode('id-payload')" style="cursor:pointer;">
+          <span class="plabel">ID Token Payload (click to decode)</span>eyJpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJzdWIiOiIxMDc2OTE1IiwiZW1haWwiOiJqb2huQGV4YW1wbGUuY29tIiwiZW1haWxfdmVyaWZpZWQiOnRydWUsIm5vbmNlIjoiYWJjMTIzIiwiYXRfaGFzaCI6IkhLNkVfUDZEaDhZOTNtUk50c0RCMVJ9
+        </div>
+      </div>
+      <div class="decoded-box" id="id-payload">
+        {<br>
+        &nbsp;&nbsp;<span class="dk">"iss"</span>: <span class="ds">"https://accounts.google.com"</span>,<br>
+        &nbsp;&nbsp;<span class="dk">"sub"</span>: <span class="ds">"10769150350006…"</span>, <span style="color:#6e7681;">// stable unique ID — use THIS, not email</span><br>
+        &nbsp;&nbsp;<span class="dk">"email"</span>: <span class="ds">"john@example.com"</span>,<br>
+        &nbsp;&nbsp;<span class="dk">"email_verified"</span>: <span class="db">true</span>,<br>
+        &nbsp;&nbsp;<span class="dk">"nonce"</span>: <span class="ds">"abc123"</span>, <span style="color:#6e7681;">// prevents replay attacks</span><br>
+        &nbsp;&nbsp;<span class="dk">"at_hash"</span>: <span class="ds">"HK6E_P6Dh8Y93mRN…"</span> <span style="color:#6e7681;">// binds to access token</span><br>
+        }
+      </div>
+      <div class="callout danger" style="margin-top:14px;">
+        <strong>Google OAuth flaw (Dec 2024):</strong> If your app uses <code>email</code> as the user identifier instead of <code>sub</code>, anyone who re-registers an abandoned domain (e.g., a dead startup) can impersonate all former users. Use <code>sub</code> — it's immutable.
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== PKCE INTERACTIVE ===== -->
+  <h2>PKCE: Try It Yourself</h2>
+  <p>Click "Generate" to simulate PKCE. The verifier is created client-side, hashed into a challenge, then verified on exchange. If the verifier doesn't match, the token request fails.</p>
+
+  <div class="pkce-demo">
+    <div style="text-align:center;margin-bottom:16px;">
+      <button class="pkce-btn" onclick="generatePKCE()">Generate PKCE Pair</button>
+    </div>
+
+    <div class="pkce-step">
+      <span class="pkce-label">code_verifier</span>
+      <div class="pkce-val" id="pkceVerifier" style="color:#d2a8ff;">—</div>
+    </div>
+    <div class="pkce-step">
+      <span class="pkce-label">↓ SHA-256 + base64url</span>
+      <span class="pkce-arrow">→</span>
+      <div class="pkce-val" id="pkceChallenge" style="color:#79c0ff;">—</div>
+      <span class="pkce-label" style="min-width:auto;">= code_challenge</span>
+    </div>
+
+    <h3 style="margin-top:24px;font-size:.9rem;">Simulate Token Exchange</h3>
+    <p style="font-size:.82rem;color:#8b949e;">Enter a verifier below. If it matches the original, the "server" accepts. Try tampering with it!</p>
+
+    <div class="pkce-step">
+      <span class="pkce-label">code_verifier</span>
+      <input id="pkceInput" type="text" placeholder="paste or type a verifier…" style="flex:1;min-width:0;background:#111827;border:1px solid #1a2233;color:#c9d1d9;padding:10px 14px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:.72rem;">
+      <button class="pkce-btn" onclick="verifyPKCE()" style="background:#58a6ff;">Verify</button>
+    </div>
+
+    <div class="pkce-match" id="pkceResult"></div>
+  </div>
+
+  <!-- ===== KNOWLEDGE CHECKS ===== -->
+  <h2>Knowledge Check</h2>
+
+  <div class="mcq" id="mcq1">
+    <div class="q">1. Which grant type should a new single-page application (SPA) use in 2025?</div>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq1')">Implicit Grant — it was designed for SPAs</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'correct','mcq1')">Authorization Code + PKCE</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq1')">Client Credentials</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq1')">Resource Owner Password</button>
+    <div class="mcq-exp" id="mcq1-exp">The Implicit Grant is removed in OAuth 2.1. SPAs are public clients that can't hold a secret, so <strong>Authorization Code + PKCE</strong> is the only recommended flow. PKCE binds the authorization code to the client that initiated the flow, preventing interception attacks.</div>
+  </div>
+
+  <div class="mcq" id="mcq2">
+    <div class="q">2. An authorization server's <code>/.well-known/openid-configuration</code> lists <code>"code_challenge_methods_supported": ["plain", "S256"]</code>. What should a pentester flag?</div>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq2')">Nothing — supporting both is fine</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'correct','mcq2')">The <code>plain</code> method should be removed — it provides no security</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq2')">S256 is overkill; plain is sufficient</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq2')">PKCE should be disabled entirely for confidential clients</button>
+    <div class="mcq-exp" id="mcq2-exp">The <code>plain</code> method sends the <code>code_verifier</code> as-is — if an attacker intercepts the authorization request (containing the challenge), they already have the verifier. <strong>RFC 9700 discourages <code>plain</code></strong> and mandates <code>S256</code>. A PKCE downgrade attack (CVE-2025-4144 pattern) can exploit this by forcing <code>plain</code>.</div>
+  </div>
+
+  <div class="mcq" id="mcq3">
+    <div class="q">3. A refresh token is stolen. The server implements refresh token rotation. What happens when <em>both</em> the attacker and legitimate client try to use it?</div>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq3')">The first one to use it wins; the other gets an error</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq3')">Both get new tokens — refresh tokens can be reused</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'correct','mcq3')">The server detects reuse and revokes the entire token family</button>
+    <button class="mcq-opt" onclick="checkMCQ(this,'wrong','mcq3')">Nothing — refresh tokens aren't affected by rotation</button>
+    <div class="mcq-exp" id="mcq3-exp">With rotation, each refresh token is single-use. When the server sees the same token used twice, it recognizes a potential theft and <strong>revokes the entire token family</strong> — both the attacker's and the legitimate client's sessions are terminated. This is why rotation is a recommended defense in RFC 9700.</div>
+  </div>
+
+  <!-- ===== NEXT ===== -->
+  <div class="scroll-cta">
+    <a href="page3.html">Continue to Core Concepts B →</a>
+  </div>
+</div>
+
+<script>
+// Shared helpers
+function showModal(id){document.getElementById(id).style.display='flex';}
+function closeModal(id){document.getElementById(id).style.display='none';}
+
+// Grant card toggle
+function toggleGrant(el){
+  const wasExpanded = el.classList.contains('expanded');
+  document.querySelectorAll('.grant-card').forEach(c=>c.classList.remove('expanded'));
+  if(!wasExpanded) el.classList.add('expanded');
+}
+
+// Token tabs
+function switchToken(idx){
+  document.querySelectorAll('.token-tab').forEach((t,i)=>t.classList.toggle('active',i===idx));
+  document.querySelectorAll('.token-panel').forEach((p,i)=>p.classList.toggle('active',i===idx));
+  // hide all decoded boxes
+  document.querySelectorAll('.decoded-box').forEach(d=>d.classList.remove('show'));
+}
+
+// JWT decode toggle
+function showDecode(id){
+  const el=document.getElementById(id);
+  el.classList.toggle('show');
+}
+
+// PKCE demo
+let storedChallenge = '';
+let storedVerifier = '';
+
+async function generatePKCE(){
+  // Generate random verifier
+  const arr = new Uint8Array(64);
+  crypto.getRandomValues(arr);
+  const verifier = btoa(String.fromCharCode(...arr))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  storedVerifier = verifier;
+
+  // Compute challenge
+  const encoder = new TextEncoder();
+  const data = encoder.encode(verifier);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(hash)))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  storedChallenge = challenge;
+
+  document.getElementById('pkceVerifier').textContent = verifier;
+  document.getElementById('pkceChallenge').textContent = challenge;
+  document.getElementById('pkceInput').value = '';
+  const res = document.getElementById('pkceResult');
+  res.className = 'pkce-match';
+  res.textContent = '';
+}
+
+async function verifyPKCE(){
+  const input = document.getElementById('pkceInput').value.trim();
+  const res = document.getElementById('pkceResult');
+  if(!storedChallenge){
+    res.className = 'pkce-match fail';
+    res.textContent = '⚠ Generate a PKCE pair first.';
+    return;
+  }
+  if(!input){
+    res.className = 'pkce-match fail';
+    res.textContent = '⚠ Enter a code_verifier to test.';
+    return;
+  }
+  // Hash the input
+  const encoder = new TextEncoder();
+  const data = encoder.encode(input);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  const computed = btoa(String.fromCharCode(...new Uint8Array(hash)))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+
+  if(computed === storedChallenge){
+    res.className = 'pkce-match pass';
+    res.textContent = '✓ PKCE verification passed — SHA256(verifier) matches stored challenge. Token issued!';
+  } else {
+    res.className = 'pkce-match fail';
+    res.textContent = '✗ PKCE verification FAILED — hash mismatch. Token request rejected. This is exactly what stops an attacker who intercepts the auth code but lacks the verifier.';
+  }
+}
+
+// MCQ
+function checkMCQ(btn, result, id){
+  const container = document.getElementById(id);
+  if(container.dataset.answered) return;
+  container.dataset.answered = 'true';
+  btn.classList.add(result);
+  if(result === 'wrong'){
+    // Highlight the correct one
+    container.querySelectorAll('.mcq-opt').forEach(o=>{
+      if(o.getAttribute('onclick').includes("'correct'")) o.classList.add('correct');
+    });
+  }
+  document.getElementById(id+'-exp').classList.add('show');
+}
+</script>
+</body>
+</html>
